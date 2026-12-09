@@ -77,5 +77,6 @@
       "<rootDir>/__tests__/**/*.test.ts?(x)"
     ]
   },
+  "license": "UNLICENSED",
   "private": true
 }
