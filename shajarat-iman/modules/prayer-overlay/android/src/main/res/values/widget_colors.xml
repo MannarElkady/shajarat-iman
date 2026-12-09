@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="wt_bg0">#FFFFFBF0</color>
+  <color name="wt_bg1">#FFF6EEDB</color>
+  <color name="wt_bg2">#FFEADFC4</color>
+  <color name="wt_ink">#FF1E3A2F</color>
+  <color name="wt_soft">#FF5E6F66</color>
+  <color name="wt_faint">#FF8A978F</color>
+  <color name="wt_gold">#FF8A6418</color>
+  <color name="wt_leaf">#FF2F7D57</color>
+  <color name="wt_border">#73C29A45</color>
+  <color name="wt_star">#00000000</color>
+  <color name="wt_pill_a">#FFF7DE9A</color>
+  <color name="wt_pill_b">#FFDDAF55</color>
+  <color name="wt_pill_ink">#FF14201B</color>
+</resources>

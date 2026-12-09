@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="widget_lantern_label">Lantern · next prayer</string>
+  <string name="widget_lantern_desc">The tree emblem, the next prayer and its countdown</string>
+  <string name="widget_daytree_label">Today\'s tree</string>
+  <string name="widget_daytree_desc">The tree whose five leaves are today\'s prayers, with the next one</string>
+  <string name="widget_mytree_label">My tree</string>
+  <string name="widget_mytree_desc">The tree emblem and the next prayer; also fits the lock screen</string>
+  <string name="widget_arches_label">Today\'s arches</string>
+  <string name="widget_arches_desc">Five arches, each prayer in the colour of its sky</string>
+  <string name="widget_branch_label">Today\'s branch</string>
+  <string name="widget_branch_desc">Today\'s five prayers as glowing leaves on a branch</string>
+  <string name="widget_skynow_label">Today\'s sky</string>
+  <string name="widget_skynow_desc">The sky of this hour with the tree and the countdown</string>
+  <string name="widget_loading">Shajarat al-Iman</string>
+</resources>

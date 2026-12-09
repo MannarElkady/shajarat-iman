@@ -1,0 +1,37 @@
+{
+  "category": "Lifestyle",
+  "tags": [
+    "Prayer times",
+    "Islam"
+  ],
+  "ar": {
+    "title": "شجرة الإيمان - مواقيت الصلاة",
+    "short": "أذان ومواقيت الصلاة، قصص القرآن وتفسير ميسر، وعادة الصلاة خطوة بخطوة",
+    "full": "شجرة الإيمان تطبيق مجاني بلا إعلانات، يساعدك على المحافظة على الصلاة وقراءة القرآن، خطوةً صغيرة كل يوم.\n\n• مواقيت الصلاة والأذان: مواقيت دقيقة لمدينتك مع التاريخ الهجري، وأذان كامل أو قصير أو صوت تختاره، وبطاقة صلاة تظهر فوق التطبيقات وقت الأذان.\n• عادة الصلاة بلطف: تبدأ بالصلوات التي تصليها الآن، ولكل صلاة موعد ومرساة («بعد الغداء»). حين تثبت أسبوعين تدعوك شجرتك لإيقاظ غصن جديد، حتى تكتمل الصلوات الخمس ثم السنن الرواتب.\n• قضاء الصلاة بلا لوم: إن فاتتك صلاة سجّل قضاءها، فتعود الورقة خضراء بعِرق ذهبي.\n• صلاة الجمعة: تذكير قبلها بساعة بالغسل والتبكير وسورة الكهف.\n• قصص القرآن: بعد العشاء تُفتح لك قصة من آيات القرآن مع التفسير المختصر وأسباب النزول الصحيحة.\n• المصحف: قراءة حرة متصلة مع التفسير، وختمة تتابعها.\n• شجرتك الحية: كل صلاة ورقة، وكل قصة زهرة، وكل إنجاز ثمرة تحمل ذكراه.\n\nلا حساب ولا تتبّع: كل ما تسجّله يبقى على هاتفك.",
+    "screenshots": [
+      "شجرتك تنمو مع كل صلاة",
+      "بطاقة الأذان فوق أي تطبيق",
+      "ودجات لشاشتك الرئيسية",
+      "القصة مع آياتها وتفسيرها",
+      "المصحف بقراءة هادئة",
+      "حديث اليوم وأدعية لكل حال",
+      "الأذكار والقبلة والتقويم",
+      "صمت الصلاة والسفر والنسخة الاحتياطية"
+    ]
+  },
+  "en": {
+    "title": "Shajarat al-Iman: Prayer Times",
+    "short": "Athan & prayer times, Quran stories & tafsir — build your salah habit gently",
+    "full": "Shajarat al-Iman is a free app with no ads that helps you keep your salah and read the Quran, one small step every day.\n\n• Prayer times & athan: accurate times for your city with the Hijri date, a full or short adhan or your own sound, and a prayer card that appears over other apps at adhan time.\n• A gentle prayer habit: start with the prayers you already pray, each with a time and an anchor (\"after lunch\"). After two steady weeks your tree invites you to awaken a new limb, until all five prayers and the sunnah rawatib are in place.\n• Qada without blame: if you miss a prayer, record its make-up and the leaf turns green again with a golden vein.\n• Jumu'ah: a reminder an hour before to bathe, go early and read Surat al-Kahf.\n• Quran stories: after Isha a story opens from the ayat, with the Mukhtasar tafsir and authentic reasons of revelation.\n• Mushaf: free continuous reading with tafsir and a khatma you can follow.\n• Your living tree: every prayer is a leaf, every story a blossom, every milestone a fruit that keeps its memory.\n\nNo account, no tracking: everything you record stays on your phone.",
+    "screenshots": [
+      "Your tree grows with every prayer",
+      "The adhan card, over any app",
+      "Widgets for your home screen",
+      "Each story with its ayat and tafsir",
+      "The Mushaf, read calmly",
+      "Today's hadith and duas for every occasion",
+      "Azkar, Qibla and the calendar",
+      "Prayer silence, travel mode and backup"
+    ]
+  }
+}

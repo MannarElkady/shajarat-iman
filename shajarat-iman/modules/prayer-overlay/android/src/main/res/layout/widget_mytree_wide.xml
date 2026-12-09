@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «شجرتي» (2×1): the emblem, the prayer and the countdown. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_night">
+
+<LinearLayout android:id="@+id/w_body" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="10dp">
+<ImageView android:id="@+id/w_art" android:layout_width="53dp" android:layout_height="61dp" android:scaleType="centerInside" android:importantForAccessibility="no" /><LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="8dp">
+<ImageView android:id="@+id/w_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" android:tint="@color/wt_ink" /><LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" >
+<ImageView android:id="@+id/w_after" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" android:tint="@color/wt_gold" android:layout_marginEnd="4dp"/><Chronometer android:id="@+id/w_cd" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wt_gold" android:textSize="12sp" android:fontFamily="sans-serif" android:textStyle="bold" android:includeFontPadding="false" />
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>
+<TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:visibility="gone" android:textColor="@color/wt_soft" android:textSize="13sp" android:fontFamily="@font/plex_regular" android:text="@string/widget_loading" />
+</FrameLayout>
