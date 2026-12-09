@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { alertsFor, FOLLOW_CHOICES, REASK_CHOICES, SOUND_CHOICES, UNDO_CHOICES, type UndoSec, type AlertSettings as Settings, type PrayerAlerts } from '@/features/prayer/alerts';
 import { getAlerts, setAlerts } from '@/features/prayer/alertsRepo';
@@ -12,6 +12,7 @@ import { getLiveNext, setLiveNext } from '@/notifications/liveNext';
 import { buildCardPlan } from '@/notifications/schedule';
 import { useAppStore } from '@/state/appStore';
 import { usePrayerStore } from '@/state/prayerStore';
+import { PrayerOverlay } from '../../../modules/prayer-overlay';
 import { AppText } from '@/ui/components/AppText';
 import { Toggle } from '@/ui/components/Toggle';
 import { WheelMinutes } from '@/ui/components/WheelTime';
@@ -173,6 +174,14 @@ export const liveNextSupported = Platform.OS === 'android' && Number(Platform.Ve
 export function LiveNextCard() {
   const { t } = useTranslation();
   const [on, setOn] = useState(getLiveNext);
+  // Whether Android lets this app post Live Updates; re-read when coming back from the system page.
+  const [allowed, setAllowed] = useState(() => PrayerOverlay.liveUpdatesAllowed());
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') setAllowed(PrayerOverlay.liveUpdatesAllowed());
+    });
+    return () => sub.remove();
+  }, []);
   if (!liveNextSupported) return null;
   const change = (v: boolean) => {
     setLiveNext(v);
@@ -188,6 +197,15 @@ export function LiveNextCard() {
         </View>
         <Toggle value={on} onChange={change} label={t('live.name')} />
       </View>
+      {on ? (
+        <>
+          <AppText style={styles.hint}>{allowed ? t('live.allowed') : t('live.notAllowed')}</AppText>
+          <Pressable accessibilityRole="button" onPress={() => PrayerOverlay.openLiveSettings()} style={styles.chip}>
+            <AppText style={styles.chipText}>{t('live.open')}</AppText>
+          </Pressable>
+          <AppText style={styles.hint}>{t('live.samsung')}</AppText>
+        </>
+      ) : null}
     </View>
   );
 }

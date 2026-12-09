@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
@@ -142,7 +144,29 @@ object Fallback {
     if (launch != null) {
       b.setContentIntent(PendingIntent.getActivity(c, LIVE_ID, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
     }
-    runCatching { NotificationManagerCompat.from(c).notify(LIVE_ID, b.build()) }
+    val n = b.build()
+    runCatching { NotificationManagerCompat.from(c).notify(LIVE_ID, n) }
+    if (Build.VERSION.SDK_INT >= 36) { // the real answer, for adb logcat -s ShajaratLive
+      runCatching {
+        Log.i("ShajaratLive", "promotable=${n.hasPromotableCharacteristics()} allowed=${nm.canPostPromotedNotifications()} promotedFlag=${(n.flags and android.app.Notification.FLAG_PROMOTED_ONGOING) != 0}")
+      }
+    }
+  }
+
+  /** Android 16+: can this app's notifications be promoted (the person may turn Live Updates off per app)? */
+  fun liveAllowed(c: Context): Boolean {
+    if (Build.VERSION.SDK_INT < 36) return false
+    return runCatching { c.getSystemService(NotificationManager::class.java).canPostPromotedNotifications() }.getOrDefault(false)
+  }
+
+  /** Opens the system page where Live Updates are allowed for this app; the app's notification settings when that page is missing. */
+  fun openLiveSettings(c: Context) {
+    val pkg = c.packageName
+    val promo = Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pkg)
+    val plain = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pkg)
+    for (i in listOf(promo, plain)) {
+      if (runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+    }
   }
 
   /** The Live Update was turned off: take the one showing away now. */

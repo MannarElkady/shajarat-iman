@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { create } from 'zustand';
 
-import { getTravel, setTravel, shouldOffer, type TravelSettings } from '@/features/location/travel';
+import { DEFAULT_TRAVEL, getTravel, setTravel, shouldOffer, type TravelSettings } from '@/features/location/travel';
 import { reversePlace, type Place } from '@/features/location/nominatim';
 import { useAppStore } from '@/state/appStore';
 import { usePrayerStore } from '@/state/prayerStore';
@@ -10,6 +10,8 @@ type TravelState = {
   settings: TravelSettings;
   /** The city the phone is in now, when it is far from the saved one and the person has not said no. */
   offer: Place | null;
+  /** Reads the saved switch. Called once the database is ready (the settings table does not exist before the migrations ran). */
+  hydrate: () => void;
   setOn: (on: boolean) => Promise<boolean>;
   /** Looks once at the phone's place (a recent fix, never a background watch). Called when the app opens. */
   check: () => Promise<void>;
@@ -22,8 +24,11 @@ let lastCheck = 0;
 const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
 
 export const useTravelStore = create<TravelState>((set, get) => ({
-  settings: getTravel(),
+  // Not read here: this module loads before the migrations, and on a fresh install the table is not there yet.
+  settings: DEFAULT_TRAVEL,
   offer: null,
+
+  hydrate: () => set({ settings: getTravel() }),
 
   setOn: async (on) => {
     if (on) {

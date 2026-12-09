@@ -1,4 +1,4 @@
-/** plugins/withLauncherIcons.js (D127, D135): four launcher entries, exactly one enabled at install, idempotent. */
+/** plugins/withLauncherIcons.js (D165): one launcher entry (MainActivity), the old aliases removed, idempotent. */
 declare const require: (id: string) => unknown;
 const { patchManifest } = require('../plugins/withLauncherIcons.js') as {
   patchManifest: (m: Manifest) => Manifest;
@@ -7,40 +7,38 @@ const { patchManifest } = require('../plugins/withLauncherIcons.js') as {
 type Node = { $: Record<string, string>; 'intent-filter'?: { action?: { $: Record<string, string> }[]; category?: { $: Record<string, string> }[] }[] };
 type Manifest = { manifest: { application: { activity: Node[]; 'activity-alias'?: Node[] }[] } };
 
-const fresh = (): Manifest => ({
+const LAUNCHER = { action: [{ $: { 'android:name': 'android.intent.action.MAIN' } }], category: [{ $: { 'android:name': 'android.intent.category.LAUNCHER' } }] };
+const VIEW = { action: [{ $: { 'android:name': 'android.intent.action.VIEW' } }], category: [{ $: { 'android:name': 'android.intent.category.BROWSABLE' } }] };
+const alias = (name: string): Node => ({ $: { 'android:name': name, 'android:targetActivity': '.MainActivity' }, 'intent-filter': [LAUNCHER] });
+
+/** A manifest as the alias-era plugin left it: MainActivity without the launcher filter, four aliases. */
+const old = (): Manifest => ({
   manifest: {
     application: [
       {
-        activity: [
-          {
-            $: { 'android:name': '.MainActivity' },
-            'intent-filter': [
-              { action: [{ $: { 'android:name': 'android.intent.action.MAIN' } }], category: [{ $: { 'android:name': 'android.intent.category.LAUNCHER' } }] },
-              { action: [{ $: { 'android:name': 'android.intent.action.VIEW' } }], category: [{ $: { 'android:name': 'android.intent.category.BROWSABLE' } }] },
-            ],
-          },
-        ],
+        activity: [{ $: { 'android:name': '.MainActivity' }, 'intent-filter': [VIEW] }],
+        'activity-alias': ['.MainActivityDark', '.MainActivityLight', '.MainActivityDarkAr', '.MainActivityLightAr'].map(alias),
       },
     ],
   },
 });
+const fresh = (): Manifest => ({ manifest: { application: [{ activity: [{ $: { 'android:name': '.MainActivity' }, 'intent-filter': [LAUNCHER, VIEW] }] }] } });
 
-describe('launcher entries', () => {
-  it('moves the launcher to four aliases, only the English dark one enabled', () => {
-    const app = patchManifest(fresh()).manifest.application[0];
-    const aliases = app['activity-alias'] ?? [];
-    expect(aliases.map((a) => a.$['android:name'])).toEqual(['.MainActivityDark', '.MainActivityLight', '.MainActivityDarkAr', '.MainActivityLightAr']);
-    expect(aliases.filter((a) => a.$['android:enabled'] === 'true').map((a) => a.$['android:name'])).toEqual(['.MainActivityDark']);
-    expect(aliases.map((a) => a.$['android:label'])).toEqual(['@string/app_name_en', '@string/app_name_en', '@string/app_name_ar', '@string/app_name_ar']);
-    // MainActivity keeps its deep-link filter but is no longer a launcher entry.
-    const filters = app.activity[0]['intent-filter'] ?? [];
-    expect(filters).toHaveLength(1);
-    expect(filters[0].category?.[0].$['android:name']).toBe('android.intent.category.BROWSABLE');
+const launcherCount = (m: Manifest) =>
+  (m.manifest.application[0].activity[0]['intent-filter'] ?? []).filter((f) => f.category?.some((c) => c.$['android:name'] === 'android.intent.category.LAUNCHER')).length;
+
+describe('launcher entry', () => {
+  it('removes the old aliases and makes MainActivity the launcher again, keeping its deep link', () => {
+    const m = patchManifest(old());
+    expect(m.manifest.application[0]['activity-alias']).toBeUndefined();
+    expect(launcherCount(m)).toBe(1);
+    const filters = m.manifest.application[0].activity[0]['intent-filter'] ?? [];
+    expect(filters.some((f) => f.category?.[0].$['android:name'] === 'android.intent.category.BROWSABLE')).toBe(true);
   });
 
-  it('is idempotent (a second prebuild does not duplicate the aliases)', () => {
-    const once = patchManifest(fresh());
-    const twice = patchManifest(once);
-    expect(twice.manifest.application[0]['activity-alias']).toHaveLength(4);
+  it('leaves a fresh manifest with exactly one launcher filter, and is idempotent', () => {
+    const twice = patchManifest(patchManifest(fresh()));
+    expect(launcherCount(twice)).toBe(1);
+    expect(twice.manifest.application[0]['activity-alias']).toBeUndefined();
   });
 });

@@ -52,6 +52,10 @@ class PrayerOverlayModule : Module() {
 
     Function("cancelAll") { Scheduler.cancelAll(context) }
 
+    /** The always-on display (Android 16+): may this app post Live Updates, and the system page that turns them on. */
+    Function("liveUpdatesAllowed") { Fallback.liveAllowed(context) }
+    Function("openLiveSettings") { Fallback.openLiveSettings(context) }
+
     /** «صمت الصلاة»: whether Android lets this app change the ringer (Do Not Disturb access). */
     Function("muteCanChange") { MuteWindow.canChange(context) }
 
@@ -106,21 +110,15 @@ class PrayerOverlayModule : Module() {
     Function("stopAyah") { Recitation.stop() }
 
     /**
-     * The launcher entry follows the app's appearance (D127) and the app's language (D135): one of four
-     * activity-aliases (Dark/Light × En/Ar, see plugins/withLauncherIcons.js) is enabled, so the icon is light or dark
-     * and the label is «Shajarat al-Iman» or «شجرة الإيمان». The wanted entry is enabled first, so the app never has none.
+     * Restarts the JavaScript side in place (a new text direction needs a fresh layout, F08). The app stays open:
+     * the process and the activity are kept. Release builds have expo-updates disabled, so `Updates.reloadAsync`
+     * cannot do this there.
      */
-    Function("setLauncherIcon") { light: Boolean, arabic: Boolean ->
-      val pm = context.packageManager
-      fun set(name: String, on: Boolean) = pm.setComponentEnabledSetting(
-        android.content.ComponentName(context.packageName, "app.shajaratiman.$name"),
-        if (on) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-        android.content.pm.PackageManager.DONT_KILL_APP,
-      )
-      val all = listOf("MainActivityDark", "MainActivityLight", "MainActivityDarkAr", "MainActivityLightAr")
-      val want = (if (light) "MainActivityLight" else "MainActivityDark") + (if (arabic) "Ar" else "")
-      set(want, true)
-      all.filter { it != want }.forEach { set(it, false) }
+    Function("reloadApp") {
+      val host = (context.applicationContext as? com.facebook.react.ReactApplication)?.reactHost
+        ?: return@Function false
+      android.os.Handler(android.os.Looper.getMainLooper()).post { host.reload("direction") }
+      true
     }
 
     Function("dismiss") { Overlay.dismiss(context) }

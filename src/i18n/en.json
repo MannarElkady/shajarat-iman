@@ -1222,6 +1222,10 @@
     "hint": "Android 16 and later: the next prayer, its time and a countdown on the always-on display and the lock screen, in a quiet notification with no sound.",
     "title": "{{name}} {{time}}",
     "body": "Next prayer",
-    "channel": "Next prayer"
+    "channel": "Next prayer",
+    "allowed": "Live notifications are allowed for this app.",
+    "notAllowed": "Live notifications are not allowed for this app, so the next prayer won't show on the always-on display.",
+    "open": "Open Live notification settings",
+    "samsung": "On Samsung: Settings → Notifications → Live notifications, allow this app so it shows in the Now Bar. On some One UI 8 builds: Developer options → \"Live notifications for all apps\"."
   }
 }

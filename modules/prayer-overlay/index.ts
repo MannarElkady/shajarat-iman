@@ -35,6 +35,8 @@ type Native = {
   muteUntil(): number;
   endMute(): void;
   openPolicySettings(): void;
+  liveUpdatesAllowed(): boolean;
+  openLiveSettings(): void;
   scheduleAlarms(json: string, channelName: string): number;
   cancelAll(): void;
   drainAnswers(): string;
@@ -51,7 +53,7 @@ type Native = {
   playAyah(verseKey: string, reciter: string): void;
   stopAyah(): void;
   addListener(event: 'onRecitation', listener: (e: RecitationEvent) => void): { remove(): void };
-  setLauncherIcon(light: boolean, arabic: boolean): void;
+  reloadApp(): boolean;
   dismiss(): void;
   setWidgetData(json: string): void;
 };
@@ -88,6 +90,22 @@ export const PrayerOverlay = {
     }
   },
   openPolicySettings: () => native?.openPolicySettings(),
+  /** Android 16+: may this app post Live Updates (the always-on display)? An older native build or Android gives false. */
+  liveUpdatesAllowed: (): boolean => {
+    try {
+      return native?.liveUpdatesAllowed() ?? false;
+    } catch {
+      return false;
+    }
+  },
+  /** Opens the system page for Live Updates (or the app's notification settings). */
+  openLiveSettings: () => {
+    try {
+      native?.openLiveSettings();
+    } catch {
+      /* older native build */
+    }
+  },
   schedule: (entries: OverlayEntry[], channelName: string) => native?.scheduleAlarms(JSON.stringify(entries), channelName) ?? 0,
   cancelAll: () => native?.cancelAll(),
   drainAnswers: (): NativeAnswer[] => JSON.parse(native?.drainAnswers() ?? '[]'),
@@ -134,13 +152,12 @@ export const PrayerOverlay = {
     const sub = native?.addListener('onRecitation', listener);
     return () => sub?.remove();
   },
-  /** The launcher icon: the light one while the app is in Light, else the dark one. */
-  // Never blocks start-up: an older native build (one argument) or a launcher refusal is ignored.
-  setLauncherIcon: (light: boolean, arabic: boolean) => {
+  /** Restarts the JavaScript side without closing the app; false when it could not (an older native build). */
+  reloadApp: (): boolean => {
     try {
-      native?.setLauncherIcon(light, arabic);
+      return native?.reloadApp() ?? false;
     } catch {
-      /* the icon simply stays as it is */
+      return false;
     }
   },
   dismiss: () => native?.dismiss(),

@@ -11,7 +11,7 @@ import * as Notifications from 'expo-notifications';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 
 import { db } from '@/db/client';
@@ -52,6 +52,7 @@ function bootOnce() {
   initI18n(language);
   useAppStore.getState().hydrate(language, digits, getSetting('onboarded', false));
   usePrayerStore.getState().hydrate();
+  useTravelStore.getState().hydrate();
   useSoundStore.getState().hydrate();
   useMotionStore.getState().hydrate();
   useThemeStore.getState().hydrate();
@@ -69,8 +70,28 @@ export default function RootLayout() {
     AmiriQuran_400Regular,
   });
   const { success: migrated, error: migrationError } = useMigrations(db, migrations);
-  const state = migrated && (fontsLoaded || fontError) ? bootOnce() : null;
+  // Safety nets: a slow font must not hold the app, and nothing may leave the splash up for ever.
+  const [fontsLate, setFontsLate] = useState(false);
+  const [stuck, setStuck] = useState(false);
+  const [bootError, setBootError] = useState<string | null>(null);
+  useEffect(() => {
+    const a = setTimeout(() => setFontsLate(true), 3000);
+    const b = setTimeout(() => setStuck(true), 6000);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, []);
+  let state: { needsReload: boolean } | null = null;
+  if (migrated && (fontsLoaded || fontError || fontsLate)) {
+    try {
+      state = bootOnce();
+    } catch (e) {
+      if (!bootError) setBootError(e instanceof Error ? e.message : String(e));
+    }
+  }
   const ready = state !== null && !state.needsReload;
+  const failure = migrationError?.message ?? bootError ?? (stuck && !ready && !state?.needsReload ? 'Startup is taking too long' : null);
 
   useEffect(() => {
     if (!state) return;
@@ -78,10 +99,14 @@ export default function RootLayout() {
     else void SplashScreen.hideAsync();
   }, [state]);
 
-  if (migrationError) {
+  useEffect(() => {
+    if (failure) void SplashScreen.hideAsync();
+  }, [failure]);
+
+  if (failure) {
     return (
       <View style={styles.error}>
-        <Text style={styles.errorText}>{migrationError.message}</Text>
+        <Text style={styles.errorText}>{failure}</Text>
       </View>
     );
   }

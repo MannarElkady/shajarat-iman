@@ -19,9 +19,9 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
 }
 
 export type TravelSettings = { on: boolean; /** The main city, while away from it. */ home: Place | null; dismissed: { lat: number; lng: number; at: number } | null };
-const DEFAULT: TravelSettings = { on: false, home: null, dismissed: null };
+export const DEFAULT_TRAVEL: TravelSettings = { on: false, home: null, dismissed: null };
 
-export const getTravel = (): TravelSettings => ({ ...DEFAULT, ...getSetting<Partial<TravelSettings>>('travel', {}) });
+export const getTravel = (): TravelSettings => ({ ...DEFAULT_TRAVEL, ...getSetting<Partial<TravelSettings>>('travel', {}) });
 export const setTravel = (t: TravelSettings) => setSetting('travel', t);
 
 /** Is the fix far enough from the saved city to offer a change, and not recently refused? */

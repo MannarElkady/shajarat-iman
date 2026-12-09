@@ -1,1 +1,0 @@
-ALTER TABLE `reading_position` ADD `source` text DEFAULT 'scroll' NOT NULL;
