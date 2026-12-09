@@ -1,0 +1,66 @@
+[
+  {
+    "id": "yusuf-111",
+    "trigger": "story",
+    "ar": "«لَقَدْ كَانَ فِي قَصَصِهِمْ عِبْرَةٌ لِأُولِي الْأَلْبَابِ»",
+    "en": "“In their stories there is certainly a lesson for people of understanding.”",
+    "source": { "ar": "يوسف ١١١", "en": "Yusuf 111" },
+    "reviewed": true
+  },
+  {
+    "id": "yusuf-3",
+    "trigger": "story",
+    "ar": "«نَحْنُ نَقُصُّ عَلَيْكَ أَحْسَنَ الْقَصَصِ»",
+    "en": "“We relate to you the best of stories.”",
+    "source": { "ar": "يوسف ٣", "en": "Yusuf 3" },
+    "reviewed": true
+  },
+  {
+    "id": "tirmidhi-2910",
+    "trigger": "story",
+    "ar": "«مَنْ قَرَأَ حَرْفًا مِنْ كِتَابِ اللَّهِ فَلَهُ بِهِ حَسَنَةٌ، وَالْحَسَنَةُ بِعَشْرِ أَمْثَالِهَا»",
+    "en": "“Whoever reads a letter of the Book of Allah earns a good deed, and each good deed is multiplied tenfold.”",
+    "source": { "ar": "الترمذي ٢٩١٠", "en": "Tirmidhi 2910" },
+    "reviewed": true
+  },
+  {
+    "id": "muslim-804",
+    "trigger": "story",
+    "ar": "«اقْرَءُوا الْقُرْآنَ فَإِنَّهُ يَأْتِي يَوْمَ الْقِيَامَةِ شَفِيعًا لِأَصْحَابِهِ»",
+    "en": "“Read the Quran, for it will come on the Day of Resurrection as an intercessor for its companions.”",
+    "source": { "ar": "مسلم ٨٠٤", "en": "Muslim 804" },
+    "reviewed": true
+  },
+  {
+    "id": "bukhari-4937",
+    "trigger": "story",
+    "ar": "«الَّذِي يَقْرَأُ الْقُرْآنَ وَيَتَتَعْتَعُ فِيهِ وَهُوَ عَلَيْهِ شَاقٌّ لَهُ أَجْرَانِ»",
+    "en": "“The one who recites the Quran, stumbling over it and finding it hard, has a double reward.”",
+    "source": { "ar": "البخاري ٤٩٣٧، مسلم ٧٩٨", "en": "Bukhari 4937, Muslim 798" },
+    "reviewed": true
+  },
+  {
+    "id": "hud-114",
+    "trigger": "qada",
+    "ar": "«إِنَّ الْحَسَنَاتِ يُذْهِبْنَ السَّيِّئَاتِ»",
+    "en": "“Indeed, good deeds do away with misdeeds.”",
+    "source": { "ar": "هود ١١٤", "en": "Hud 114" },
+    "reviewed": true
+  },
+  {
+    "id": "taha-14",
+    "trigger": "qada",
+    "ar": "«وَأَقِمِ الصَّلَاةَ لِذِكْرِي»",
+    "en": "“And establish prayer for My remembrance.”",
+    "source": { "ar": "طه ١٤", "en": "Ta-Ha 14" },
+    "reviewed": true
+  },
+  {
+    "id": "bukhari-6464",
+    "trigger": "qada",
+    "ar": "«أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ»",
+    "en": "“The most beloved deeds to Allah are the most constant, even if small.”",
+    "source": { "ar": "البخاري ٦٤٦٤، مسلم ٧٨٣", "en": "Bukhari 6464, Muslim 783" },
+    "reviewed": true
+  }
+]

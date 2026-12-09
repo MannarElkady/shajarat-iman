@@ -1,0 +1,279 @@
+{
+ "reviewed": true,
+ "morning": [
+  {
+   "id": "kursi",
+   "q": [
+    [
+     2,
+     255,
+     255
+    ]
+   ],
+   "repeat": 1,
+   "src": {
+    "ar": "النسائي في عمل اليوم والليلة",
+    "en": "an-Nasa'i, ʿAmal al-Yawm wal-Layla"
+   }
+  },
+  {
+   "id": "muawwidhat",
+   "q": [
+    [
+     112,
+     1,
+     4
+    ],
+    [
+     113,
+     1,
+     5
+    ],
+    [
+     114,
+     1,
+     6
+    ]
+   ],
+   "repeat": 3,
+   "src": {
+    "ar": "أبو داود ٥٠٨٢، الترمذي ٣٥٧٥",
+    "en": "Abu Dawud 5082, at-Tirmidhi 3575"
+   }
+  },
+  {
+   "id": "m_mulk",
+   "ar": "أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير، ربِّ أسألك خير ما في هذا اليوم وخير ما بعده، وأعوذ بك من شر ما في هذا اليوم وشر ما بعده، ربِّ أعوذ بك من الكسل وسوء الكبر، ربِّ أعوذ بك من عذابٍ في النار وعذابٍ في القبر",
+   "en": "We have reached the morning and the dominion belongs to Allah. Praise is for Allah. There is no god but Allah alone, with no partner; His is the dominion and His is the praise, and He is able to do all things. My Lord, I ask You for the good of this day and the good after it, and I seek refuge in You from the evil of this day and the evil after it. My Lord, I seek refuge in You from laziness and the misery of old age; my Lord, I seek refuge in You from a punishment in the Fire and a punishment in the grave.",
+   "repeat": 1,
+   "src": {
+    "ar": "مسلم ٢٧٢٣",
+    "en": "Muslim 2723"
+   }
+  },
+  {
+   "id": "m_bika",
+   "ar": "اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور",
+   "en": "O Allah, by You we reach the morning, by You we reach the evening, by You we live and by You we die, and to You is the resurrection.",
+   "repeat": 1,
+   "src": {
+    "ar": "الترمذي ٣٣٩١",
+    "en": "at-Tirmidhi 3391"
+   }
+  },
+  {
+   "id": "sayyid",
+   "ar": "اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك عليّ، وأبوء بذنبي، فاغفر لي فإنه لا يغفر الذنوب إلا أنت",
+   "en": "O Allah, You are my Lord, there is no god but You. You created me and I am Your servant, and I keep Your covenant and promise as best I can. I seek refuge in You from the evil I have done. I acknowledge Your favour upon me and I acknowledge my sin, so forgive me, for none forgives sins but You.",
+   "repeat": 1,
+   "src": {
+    "ar": "البخاري ٦٣٠٦",
+    "en": "al-Bukhari 6306"
+   }
+  },
+  {
+   "id": "afiya",
+   "ar": "اللهم إني أسألك العافية في الدنيا والآخرة، اللهم إني أسألك العفو والعافية في ديني ودنياي وأهلي ومالي، اللهم استر عوراتي وآمن روعاتي، اللهم احفظني من بين يدي ومن خلفي، وعن يميني وعن شمالي، ومن فوقي، وأعوذ بعظمتك أن أُغتال من تحتي",
+   "en": "O Allah, I ask You for well-being in this world and the next. O Allah, I ask You for pardon and well-being in my religion, my worldly life, my family and my wealth. O Allah, cover my faults and calm my fears. O Allah, protect me from before me and behind me, from my right and my left and from above me, and I seek refuge in Your greatness from being struck from beneath me.",
+   "repeat": 1,
+   "src": {
+    "ar": "أبو داود ٥٠٧٤، ابن ماجه ٣٨٧١",
+    "en": "Abu Dawud 5074, Ibn Majah 3871"
+   }
+  },
+  {
+   "id": "alim",
+   "ar": "اللهم عالم الغيب والشهادة، فاطر السماوات والأرض، رب كل شيء ومليكه، أشهد أن لا إله إلا أنت، أعوذ بك من شر نفسي، ومن شر الشيطان وشركه",
+   "en": "O Allah, Knower of the unseen and the seen, Originator of the heavens and the earth, Lord and Sovereign of all things: I bear witness that there is no god but You. I seek refuge in You from the evil of my soul and from the evil of Satan and his calling to partners with Allah.",
+   "repeat": 1,
+   "src": {
+    "ar": "أبو داود ٥٠٦٧، الترمذي ٣٣٩٢",
+    "en": "Abu Dawud 5067, at-Tirmidhi 3392"
+   }
+  },
+  {
+   "id": "bismillah",
+   "ar": "بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم",
+   "en": "In the name of Allah, with whose name nothing on earth or in heaven can cause harm, and He is the All-Hearing, the All-Knowing.",
+   "repeat": 3,
+   "src": {
+    "ar": "أبو داود ٥٠٨٨، الترمذي ٣٣٨٨",
+    "en": "Abu Dawud 5088, at-Tirmidhi 3388"
+   }
+  },
+  {
+   "id": "tasbih100",
+   "ar": "سبحان الله وبحمده",
+   "en": "Glory be to Allah and praise be to Him.",
+   "repeat": 100,
+   "src": {
+    "ar": "مسلم ٢٦٩٢",
+    "en": "Muslim 2692"
+   }
+  }
+ ],
+ "evening": [
+  {
+   "id": "kursi",
+   "q": [
+    [
+     2,
+     255,
+     255
+    ]
+   ],
+   "repeat": 1,
+   "src": {
+    "ar": "النسائي في عمل اليوم والليلة",
+    "en": "an-Nasa'i, ʿAmal al-Yawm wal-Layla"
+   }
+  },
+  {
+   "id": "muawwidhat",
+   "q": [
+    [
+     112,
+     1,
+     4
+    ],
+    [
+     113,
+     1,
+     5
+    ],
+    [
+     114,
+     1,
+     6
+    ]
+   ],
+   "repeat": 3,
+   "src": {
+    "ar": "أبو داود ٥٠٨٢، الترمذي ٣٥٧٥",
+    "en": "Abu Dawud 5082, at-Tirmidhi 3575"
+   }
+  },
+  {
+   "id": "e_mulk",
+   "ar": "أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير، ربِّ أسألك خير ما في هذه الليلة وخير ما بعدها، وأعوذ بك من شر ما في هذه الليلة وشر ما بعدها، ربِّ أعوذ بك من الكسل وسوء الكبر، ربِّ أعوذ بك من عذابٍ في النار وعذابٍ في القبر",
+   "en": "We have reached the evening and the dominion belongs to Allah. Praise is for Allah. There is no god but Allah alone, with no partner; His is the dominion and His is the praise, and He is able to do all things. My Lord, I ask You for the good of this night and the good after it, and I seek refuge in You from the evil of this night and the evil after it. My Lord, I seek refuge in You from laziness and the misery of old age; my Lord, I seek refuge in You from a punishment in the Fire and a punishment in the grave.",
+   "repeat": 1,
+   "src": {
+    "ar": "مسلم ٢٧٢٣",
+    "en": "Muslim 2723"
+   }
+  },
+  {
+   "id": "e_bika",
+   "ar": "اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير",
+   "en": "O Allah, by You we reach the evening, by You we reach the morning, by You we live and by You we die, and to You is the final return.",
+   "repeat": 1,
+   "src": {
+    "ar": "الترمذي ٣٣٩١",
+    "en": "at-Tirmidhi 3391"
+   }
+  },
+  {
+   "id": "sayyid",
+   "ar": "اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك عليّ، وأبوء بذنبي، فاغفر لي فإنه لا يغفر الذنوب إلا أنت",
+   "en": "O Allah, You are my Lord, there is no god but You. You created me and I am Your servant, and I keep Your covenant and promise as best I can. I seek refuge in You from the evil I have done. I acknowledge Your favour upon me and I acknowledge my sin, so forgive me, for none forgives sins but You.",
+   "repeat": 1,
+   "src": {
+    "ar": "البخاري ٦٣٠٦",
+    "en": "al-Bukhari 6306"
+   }
+  },
+  {
+   "id": "afiya",
+   "ar": "اللهم إني أسألك العافية في الدنيا والآخرة، اللهم إني أسألك العفو والعافية في ديني ودنياي وأهلي ومالي، اللهم استر عوراتي وآمن روعاتي، اللهم احفظني من بين يدي ومن خلفي، وعن يميني وعن شمالي، ومن فوقي، وأعوذ بعظمتك أن أُغتال من تحتي",
+   "en": "O Allah, I ask You for well-being in this world and the next. O Allah, I ask You for pardon and well-being in my religion, my worldly life, my family and my wealth. O Allah, cover my faults and calm my fears. O Allah, protect me from before me and behind me, from my right and my left and from above me, and I seek refuge in Your greatness from being struck from beneath me.",
+   "repeat": 1,
+   "src": {
+    "ar": "أبو داود ٥٠٧٤، ابن ماجه ٣٨٧١",
+    "en": "Abu Dawud 5074, Ibn Majah 3871"
+   }
+  },
+  {
+   "id": "alim",
+   "ar": "اللهم عالم الغيب والشهادة، فاطر السماوات والأرض، رب كل شيء ومليكه، أشهد أن لا إله إلا أنت، أعوذ بك من شر نفسي، ومن شر الشيطان وشركه",
+   "en": "O Allah, Knower of the unseen and the seen, Originator of the heavens and the earth, Lord and Sovereign of all things: I bear witness that there is no god but You. I seek refuge in You from the evil of my soul and from the evil of Satan and his calling to partners with Allah.",
+   "repeat": 1,
+   "src": {
+    "ar": "أبو داود ٥٠٦٧، الترمذي ٣٣٩٢",
+    "en": "Abu Dawud 5067, at-Tirmidhi 3392"
+   }
+  },
+  {
+   "id": "bismillah",
+   "ar": "بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم",
+   "en": "In the name of Allah, with whose name nothing on earth or in heaven can cause harm, and He is the All-Hearing, the All-Knowing.",
+   "repeat": 3,
+   "src": {
+    "ar": "أبو داود ٥٠٨٨، الترمذي ٣٣٨٨",
+    "en": "Abu Dawud 5088, at-Tirmidhi 3388"
+   }
+  },
+  {
+   "id": "kalimat",
+   "ar": "أعوذ بكلمات الله التامات من شر ما خلق",
+   "en": "I seek refuge in the perfect words of Allah from the evil of what He has created.",
+   "repeat": 1,
+   "src": {
+    "ar": "مسلم ٢٧٠٩",
+    "en": "Muslim 2709"
+   }
+  },
+  {
+   "id": "tasbih100",
+   "ar": "سبحان الله وبحمده",
+   "en": "Glory be to Allah and praise be to Him.",
+   "repeat": 100,
+   "src": {
+    "ar": "مسلم ٢٦٩٢",
+    "en": "Muslim 2692"
+   }
+  }
+ ],
+ "tasbeeh": [
+  {
+   "id": "t1",
+   "ar": "سبحان الله",
+   "en": "Glory be to Allah"
+  },
+  {
+   "id": "t2",
+   "ar": "الحمد لله",
+   "en": "Praise be to Allah"
+  },
+  {
+   "id": "t3",
+   "ar": "لا إله إلا الله",
+   "en": "There is no god but Allah"
+  },
+  {
+   "id": "t4",
+   "ar": "الله أكبر",
+   "en": "Allah is the Greatest"
+  },
+  {
+   "id": "t5",
+   "ar": "سبحان الله وبحمده",
+   "en": "Glory be to Allah and praise be to Him"
+  },
+  {
+   "id": "t6",
+   "ar": "أستغفر الله",
+   "en": "I seek Allah's forgiveness"
+  },
+  {
+   "id": "t7",
+   "ar": "لا حول ولا قوة إلا بالله",
+   "en": "There is no might nor power except with Allah"
+  },
+  {
+   "id": "t8",
+   "ar": "اللهم صلِّ على محمد",
+   "en": "O Allah, send blessings upon Muhammad"
+  }
+ ]
+}

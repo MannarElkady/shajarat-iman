@@ -1,0 +1,258 @@
+[
+  {
+    "id": "quran-text",
+    "what": {
+      "ar": "نص القرآن الكريم (الرسم العثماني)",
+      "en": "Quran text (Uthmani script)"
+    },
+    "source": {
+      "ar": "Tanzil Project",
+      "en": "Tanzil Project"
+    },
+    "licence": {
+      "ar": "CC BY 3.0 — نقل حرفي دون تغيير",
+      "en": "CC BY 3.0 — verbatim, unchanged"
+    },
+    "url": "https://tanzil.net"
+  },
+  {
+    "id": "quran-font",
+    "what": {
+      "ar": "خط المصحف",
+      "en": "Quran font"
+    },
+    "source": {
+      "ar": "مجمع الملك فهد لطباعة المصحف الشريف",
+      "en": "King Fahd Glorious Quran Printing Complex"
+    },
+    "licence": {
+      "ar": "استخدام مجاني مع النسبة",
+      "en": "Free to use with attribution"
+    },
+    "url": "https://qul.tarteel.ai/resources"
+  },
+  {
+    "id": "translation-en",
+    "what": {
+      "ar": "الترجمة الإنجليزية لمعاني القرآن",
+      "en": "English translation of the meanings"
+    },
+    "source": {
+      "ar": "مركز رواد الترجمة — QuranEnc",
+      "en": "Rowwad Translation Center — QuranEnc"
+    },
+    "licence": {
+      "ar": "وفق شروط QuranEnc",
+      "en": "Under QuranEnc terms"
+    },
+    "url": "https://quranenc.com"
+  },
+  {
+    "id": "tafsir-mukhtasar",
+    "what": {
+      "ar": "التفسير المختصر",
+      "en": "Al-Mukhtasar tafsir"
+    },
+    "source": {
+      "ar": "المختصر في تفسير القرآن الكريم — مركز تفسير للدراسات القرآنية",
+      "en": "Al-Mukhtasar in Interpreting the Noble Quran — Tafsir Center for Quranic Studies"
+    },
+    "licence": {
+      "ar": "وفق شروط المركز",
+      "en": "Under the Center's terms"
+    },
+    "url": "https://tafsir.net"
+  },
+  {
+    "id": "stories",
+    "what": {
+      "ar": "سرد القصص",
+      "en": "Story narration"
+    },
+    "source": {
+      "ar": "تفسير ابن كثير (مقتطفات)",
+      "en": "Tafsir Ibn Kathir (excerpts)"
+    },
+    "licence": {
+      "ar": "نص تراثي · نسخة QUL الرقمية",
+      "en": "Classical text · QUL digital edition"
+    },
+    "url": "https://qul.tarteel.ai"
+  },
+  {
+    "id": "asbab",
+    "what": {
+      "ar": "أسباب النزول",
+      "en": "Reasons of revelation"
+    },
+    "source": {
+      "ar": "الواحدي عبر Quranpedia",
+      "en": "Al-Wahidi via Quranpedia"
+    },
+    "licence": {
+      "ar": "مع النسبة",
+      "en": "With attribution"
+    },
+    "url": "https://quranpedia.net"
+  },
+  {
+    "id": "adhan",
+    "what": {
+      "ar": "صوت الأذان",
+      "en": "Adhan audio"
+    },
+    "source": {
+      "ar": "Beautiful adhan — Adam-synagda (ويكيميديا كومنز)",
+      "en": "Beautiful adhan — Adam-synagda (Wikimedia Commons)"
+    },
+    "licence": {
+      "ar": "CC0 1.0",
+      "en": "CC0 1.0"
+    },
+    "url": "https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg"
+  },
+  {
+    "id": "chimes",
+    "what": {
+      "ar": "نغمة التذكير والتنبيه",
+      "en": "Reminder chime and tone"
+    },
+    "source": {
+      "ar": "شجرة الإيمان (مولَّدة)",
+      "en": "Shajarat al-Iman (synthesized)"
+    },
+    "licence": {
+      "ar": "CC0 1.0",
+      "en": "CC0 1.0"
+    },
+    "url": ""
+  },
+  {
+    "id": "prayer-times",
+    "what": {
+      "ar": "مواقيت الصلاة والتاريخ الهجري",
+      "en": "Prayer times and Hijri date"
+    },
+    "source": {
+      "ar": "AlAdhan.com (Islamic Network)",
+      "en": "AlAdhan.com (Islamic Network)"
+    },
+    "licence": {
+      "ar": "واجهة برمجية مفتوحة",
+      "en": "Open API"
+    },
+    "url": "https://aladhan.com"
+  },
+  {
+    "id": "cities",
+    "what": {
+      "ar": "البحث عن المدن",
+      "en": "City search"
+    },
+    "source": {
+      "ar": "© مساهمو OpenStreetMap (Nominatim)",
+      "en": "© OpenStreetMap contributors (Nominatim)"
+    },
+    "licence": {
+      "ar": "ODbL",
+      "en": "ODbL"
+    },
+    "url": "https://www.openstreetmap.org/copyright"
+  },
+  {
+    "id": "default-city",
+    "what": {
+      "ar": "المدينة الافتراضية",
+      "en": "Default city"
+    },
+    "source": {
+      "ar": "Wikidata",
+      "en": "Wikidata"
+    },
+    "licence": {
+      "ar": "CC0",
+      "en": "CC0"
+    },
+    "url": "https://www.wikidata.org"
+  },
+  {
+    "id": "ui-fonts",
+    "what": {
+      "ar": "خطوط الواجهة",
+      "en": "Interface fonts"
+    },
+    "source": {
+      "ar": "IBM Plex Sans Arabic · Amiri Quran",
+      "en": "IBM Plex Sans Arabic · Amiri Quran"
+    },
+    "licence": {
+      "ar": "SIL OFL 1.1",
+      "en": "SIL OFL 1.1"
+    },
+    "url": "https://fonts.google.com"
+  },
+  {
+    "id": "celebrations",
+    "what": {
+      "ar": "آيات وأحاديث التهنئة",
+      "en": "Celebration ayat and hadith"
+    },
+    "source": {
+      "ar": "القرآن الكريم · صحيح البخاري ومسلم وسنن الترمذي",
+      "en": "The Quran · Sahih al-Bukhari, Muslim, Sunan al-Tirmidhi"
+    },
+    "licence": {
+      "ar": "نصوص عامة — المصدر بجانب كل نص",
+      "en": "Public texts — the source shows with each"
+    },
+    "url": "https://dorar.net"
+  },
+  {
+    "id": "adhan-voices",
+    "what": {
+      "ar": "أصوات الأذان المضمّنة (الدوحة، «أذان جميل»)",
+      "en": "Bundled adhan voices (Doha, \"Beautiful adhan\")"
+    },
+    "source": {
+      "ar": "Internet Archive «Adhan Recordings from Doha, Qatar» · Wikimedia Commons",
+      "en": "Internet Archive \"Adhan Recordings from Doha, Qatar\" · Wikimedia Commons"
+    },
+    "licence": {
+      "ar": "ملك عام (Public Domain Mark 1.0) · CC0",
+      "en": "Public Domain Mark 1.0 · CC0"
+    },
+    "url": "https://archive.org/details/adhan.recordings.from.doha.qatar"
+  },
+  {
+    "id": "recitation",
+    "what": {
+      "ar": "التلاوة آية بآية",
+      "en": "Ayah-by-ayah recitation"
+    },
+    "source": {
+      "ar": "EveryAyah.com",
+      "en": "EveryAyah.com"
+    },
+    "licence": {
+      "ar": "ملفات مجانية للاستماع؛ القرّاء: العفاسي، الحصري، المنشاوي",
+      "en": "Free audio files; reciters: Alafasy, Al-Husary, Al-Minshawi"
+    },
+    "url": "https://everyayah.com"
+  },
+  {
+    "id": "hadith-heen",
+    "what": {
+      "ar": "الأحاديث المتفق عليها وشرحها وفوائدها ومعاني كلماتها",
+      "en": "Agreed-upon hadith with their explanation, benefits and word meanings"
+    },
+    "source": {
+      "ar": "HadeethEnc.com (مركز رواد الترجمة) — العربية v1.8.0 (2026-10-14)، الإنجليزية v1.25.0 (2026-05-10)",
+      "en": "HadeethEnc.com (Rowwad Translation Center) — Arabic v1.8.0 (2026-10-14), English v1.25.0 (2026-05-10)"
+    },
+    "licence": {
+      "ar": "نص الأحاديث وشرحها وفوائدها ومعاني كلماتها كما نشرها الموقع بلا تغيير في المعنى. المتفق عليه منها فقط. مخزَّنة داخل التطبيق.",
+      "en": "Hadith text, explanation, benefits and word meanings as published by the site, with no change in meaning; only the agreed-upon ones, stored inside the app."
+    },
+    "url": "https://hadeethenc.com"
+  }
+]

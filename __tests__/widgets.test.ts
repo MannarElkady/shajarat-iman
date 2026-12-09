@@ -1,0 +1,59 @@
+import cairo12 from './fixtures/aladhan/cairo-2026-12.json';
+
+import { toRecords, type DayRecord } from '@/features/habit/ladder';
+import { parseCalendar } from '@/features/prayer/aladhan';
+import { anchorInstant } from '@/features/habit/anchors';
+import { findDay } from '@/features/prayer/times';
+import { buildWidgetData } from '@/features/widgets/widgetData';
+
+const days = parseCalendar(cairo12 as never);
+const labels = { after: 'بعد', open: 'افتح التطبيق', next: 'الصلاة القادمة', left: ['', '', '', '', '', ''], target: 'هدف اليوم {{done}} من {{total}}' };
+const build = (today: string, recs: DayRecord[] = [], jumuahTime: string | null = null, paused = false) =>
+  buildWidgetData({
+    days,
+    today,
+    records: toRecords(recs),
+    awake: ['dhuhr', 'maghrib', 'isha'],
+    rtl: true,
+    digits: '٠١٢٣٤٥٦٧٨٩',
+    jumuahTime,
+    trackingStartMs: 0,
+    isPaused: () => paused,
+    name: (p) => `n:${p}`,
+    clock: (ms) => `c:${ms}`,
+    header: (d) => `h:${d.date}`,
+    labels,
+  });
+
+describe('widget data (D98)', () => {
+  it('today and the next two days, five prayers each', () => {
+    const w = build('2026-12-01');
+    expect(w.days.map((d) => d.date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+    expect(w.days[0].prayers.map((p) => p.key.split('|')[1])).toEqual(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
+    expect(w.days[0].header).toBe('h:2026-12-01');
+  });
+  it('states come from the records', () => {
+    const w = build('2026-12-01', [
+      { date: '2026-12-01', prayer: 'fajr', status: 'qada_pending' },
+      { date: '2026-12-01', prayer: 'dhuhr', status: 'prayed' },
+      { date: '2026-12-01', prayer: 'asr', status: 'qada_pending', qadaDoneOn: '2026-12-01' },
+    ]);
+    expect(w.days[0].prayers.map((p) => p.state)).toEqual(['qada', 'done', 'rev', '', '']);
+    expect(w.days[0].prayers[2].revCounts).toBe(true);
+    expect(w.days[0].prayers.map((p) => p.awake)).toEqual([false, true, false, true, true]);
+  });
+  it('Friday Dhuhr is Jumu\'ah at the mosque time, Dhuhr after it ends (no qada for Jumu\'ah)', () => {
+    const fri = findDay(days, '2026-12-04')!;
+    const p = build('2026-12-04', [], '13:15').days[0].prayers[1];
+    expect(p.name).toBe('n:jumuah');
+    expect(p.atMs).toBe(anchorInstant(fri, 'dhuhr', '13:15'));
+    expect(p.altName).toBe('n:dhuhr');
+    expect(p.altFromMs).toBeGreaterThan(p.atMs);
+    const missed = build('2026-12-04', [{ date: '2026-12-04', prayer: 'dhuhr', status: 'qada_pending' }]).days[0].prayers[1];
+    expect(missed.name).toBe('n:dhuhr');
+    expect(missed.altName).toBeUndefined();
+  });
+  it('paused days are not tracked', () => {
+    expect(build('2026-12-01', [], null, true).days[0].prayers.every((p) => !p.tracked)).toBe(true);
+  });
+});

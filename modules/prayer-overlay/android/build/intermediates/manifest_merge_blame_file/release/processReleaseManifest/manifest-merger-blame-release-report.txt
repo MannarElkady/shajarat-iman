@@ -1,0 +1,226 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="app.shajaratiman.prayeroverlay" >
+4
+5    <uses-sdk android:minSdkVersion="24" />
+5-->INJECTED
+5-->INJECTED
+6    <!-- Prayer overlay over other apps (F10) and exact prayer-time alarms (F07). -->
+7    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+7-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:3:3-76
+7-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:3:20-73
+8    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+8-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:4:3-77
+8-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:4:20-74
+9    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+9-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:5:3-79
+9-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:5:20-76
+10    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+10-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:6:3-75
+10-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:6:20-72
+11    <uses-permission android:name="android.permission.VIBRATE" />
+11-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:7:3-64
+11-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:7:20-61
+12    <!-- «صمت الصلاة»: the person grants Do Not Disturb access once; the app then turns the ringer to vibrate/silent after the adhan and back. -->
+13    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+13-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:9:3-83
+13-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:9:20-80
+14    <!-- The always-on display (design 44, Android 16+): the next prayer as a Live Update (a promoted ongoing notification). -->
+15    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+15-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:11:3-84
+15-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:11:20-81
+16    <!-- The adhan audio at the prayer time (F12): a mediaPlayback foreground service. -->
+17    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+17-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:13:3-75
+17-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:13:20-72
+18    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+18-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:14:3-90
+18-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:14:20-87
+19
+20    <application>
+20-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:16:3-69:17
+21        <service
+21-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:17:5-20:55
+22            android:name="app.shajaratiman.prayeroverlay.AdhanPlaybackService"
+22-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:18:7-73
+23            android:exported="false"
+23-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:19:7-31
+24            android:foregroundServiceType="mediaPlayback" />
+24-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:20:7-52
+25
+26        <receiver
+26-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:21:5-102
+27            android:name="app.shajaratiman.prayeroverlay.AlarmReceiver"
+27-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:21:15-74
+28            android:exported="false" />
+28-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:21:75-99
+29        <receiver
+29-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:22:5-103
+30            android:name="app.shajaratiman.prayeroverlay.ActionReceiver"
+30-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:22:15-75
+31            android:exported="false" />
+31-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:22:76-100
+32        <receiver
+32-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:23:5-30:16
+33            android:name="app.shajaratiman.prayeroverlay.BootReceiver"
+33-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:23:15-73
+34            android:exported="true" >
+34-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:23:74-97
+35            <intent-filter>
+35-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:24:7-29:23
+36                <action android:name="android.intent.action.BOOT_COMPLETED" />
+36-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:25:9-71
+36-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:25:17-68
+37                <action android:name="android.intent.action.TIME_SET" />
+37-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:26:9-65
+37-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:26:17-62
+38                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+38-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:27:9-73
+38-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:27:17-70
+39                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+39-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:28:9-99
+39-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:28:17-96
+40            </intent-filter>
+41        </receiver>
+42        <!-- Home-screen widgets (design 44). The class names of the first widgets are kept so placed widgets upgrade. -->
+43        <receiver
+43-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:32:5-37:16
+44            android:name="app.shajaratiman.prayeroverlay.LanternWidget"
+44-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:32:15-74
+45            android:exported="true"
+45-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:32:75-98
+46            android:label="@string/widget_lantern_label" >
+46-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:32:99-143
+47            <intent-filter>
+47-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:33:7-35:23
+48                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+48-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:9-76
+48-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:17-73
+49            </intent-filter>
+50
+51            <meta-data
+51-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:7-106
+52                android:name="android.appwidget.provider"
+52-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:18-59
+53                android:resource="@xml/widget_lantern_info" />
+53-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:60-103
+54        </receiver>
+55        <receiver
+55-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:38:5-43:16
+56            android:name="app.shajaratiman.prayeroverlay.NextPrayerWidget"
+56-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:38:15-77
+57            android:exported="true"
+57-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:38:78-101
+58            android:label="@string/widget_daytree_label" >
+58-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:38:102-146
+59            <intent-filter>
+59-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:33:7-35:23
+60                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+60-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:9-76
+60-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:17-73
+61            </intent-filter>
+62
+63            <meta-data
+63-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:7-106
+64                android:name="android.appwidget.provider"
+64-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:18-59
+65                android:resource="@xml/widget_next_info" />
+65-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:60-103
+66        </receiver>
+67        <receiver
+67-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:44:5-49:16
+68            android:name="app.shajaratiman.prayeroverlay.MyTreeWidget"
+68-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:44:15-73
+69            android:exported="true"
+69-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:44:74-97
+70            android:label="@string/widget_mytree_label" >
+70-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:44:98-141
+71            <intent-filter>
+71-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:33:7-35:23
+72                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+72-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:9-76
+72-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:17-73
+73            </intent-filter>
+74
+75            <meta-data
+75-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:7-106
+76                android:name="android.appwidget.provider"
+76-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:18-59
+77                android:resource="@xml/widget_mytree_info" />
+77-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:60-103
+78        </receiver>
+79        <receiver
+79-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:50:5-55:16
+80            android:name="app.shajaratiman.prayeroverlay.DaySkyWidget"
+80-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:50:15-73
+81            android:exported="true"
+81-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:50:74-97
+82            android:label="@string/widget_arches_label" >
+82-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:50:98-141
+83            <intent-filter>
+83-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:33:7-35:23
+84                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+84-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:9-76
+84-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:17-73
+85            </intent-filter>
+86
+87            <meta-data
+87-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:7-106
+88                android:name="android.appwidget.provider"
+88-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:18-59
+89                android:resource="@xml/widget_daysky_info" />
+89-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:60-103
+90        </receiver>
+91        <receiver
+91-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:56:5-61:16
+92            android:name="app.shajaratiman.prayeroverlay.DayWidget"
+92-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:56:15-70
+93            android:exported="true"
+93-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:56:71-94
+94            android:label="@string/widget_branch_label" >
+94-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:56:95-138
+95            <intent-filter>
+95-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:33:7-35:23
+96                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+96-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:9-76
+96-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:17-73
+97            </intent-filter>
+98
+99            <meta-data
+99-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:7-106
+100                android:name="android.appwidget.provider"
+100-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:18-59
+101                android:resource="@xml/widget_day_info" />
+101-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:60-103
+102        </receiver>
+103        <receiver
+103-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:62:5-67:16
+104            android:name="app.shajaratiman.prayeroverlay.DayLineWidget"
+104-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:62:15-74
+105            android:exported="true"
+105-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:62:75-98
+106            android:label="@string/widget_skynow_label" >
+106-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:62:99-142
+107            <intent-filter>
+107-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:33:7-35:23
+108                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+108-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:9-76
+108-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:34:17-73
+109            </intent-filter>
+110
+111            <meta-data
+111-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:7-106
+112                android:name="android.appwidget.provider"
+112-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:18-59
+113                android:resource="@xml/widget_line_info" />
+113-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:36:60-103
+114        </receiver>
+115        <receiver
+115-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:68:5-99
+116            android:name="app.shajaratiman.prayeroverlay.WidgetTick"
+116-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:68:15-71
+117            android:exported="false" />
+117-->/Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/AndroidManifest.xml:68:72-96
+118    </application>
+119
+120</manifest>

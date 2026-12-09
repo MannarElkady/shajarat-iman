@@ -1,0 +1,22 @@
+{
+  "_note": "Occasions for the Duas screen. IDs only: every text comes from the app's own azkar, prayer duas or the bundled HadeethEnc hadith index (no new text is written here).",
+  "reviewed": true,
+  "occasions": [
+    { "id": "morning-evening", "ar": "الصباح والمساء", "en": "Morning and evening", "icon": "leaf", "azkar": true },
+    { "id": "adhan-wudu", "ar": "الأذان والوضوء", "en": "Adhan and wudu", "icon": "hands", "prayer": ["after-adhan", "after-wudu"] },
+    {
+      "id": "prayer", "ar": "في الصلاة", "en": "In the prayer", "icon": "hands",
+      "prayer": ["distance-sins", "subhanaka-rabbana", "rabbi-ighfir", "zalamtu-nafsi", "four-refuges", "muqallib", "rabbana-atina", "all-my-sins", "muqim-salah", "help-remember"],
+      "heen": ["3104", "11300", "65461"]
+    },
+    { "id": "distress", "ar": "عند الكرب", "en": "In distress", "icon": "hands", "heen": ["5141", "6040"] },
+    { "id": "travel", "ar": "السفر", "en": "Travel", "icon": "plane", "heen": ["6003"] },
+    { "id": "toilet", "ar": "دخول الخلاء", "en": "Entering the toilet", "icon": "hands", "heen": ["3150"] },
+    { "id": "forgiveness", "ar": "الاستغفار", "en": "Seeking forgiveness", "icon": "hands", "heen": ["4817", "65461", "5483"] },
+    { "id": "anger", "ar": "عند الغضب", "en": "When angry", "icon": "hands", "heen": ["3578"] },
+    { "id": "illness", "ar": "المريض", "en": "For the sick", "icon": "hands", "heen": ["5469"] },
+    { "id": "dreams", "ar": "الرؤيا", "en": "Dreams", "icon": "moon", "heen": ["3586"] },
+    { "id": "dhikr", "ar": "الذكر", "en": "Remembrance", "icon": "leaf", "heen": ["5516", "5517", "65905"] },
+    { "id": "general", "ar": "أدعية جامعة", "en": "Comprehensive duas", "icon": "hands", "heen": ["5502", "5914", "3103", "3056", "65726"] }
+  ]
+}

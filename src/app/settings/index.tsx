@@ -1,0 +1,152 @@
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { PRAYERS } from '@/features/prayer/types';
+import type { Language } from '@/lib/direction';
+import { localizeDigits } from '@/lib/digits';
+import { useAppStore } from '@/state/appStore';
+import { useHabitStore } from '@/state/habitStore';
+import { getMute } from '@/features/mute/plan';
+import { getSetting } from '@/db/settingsRepo';
+import { getTravel } from '@/features/location/travel';
+import { usePrayerStore } from '@/state/prayerStore';
+import { AppText } from '@/ui/components/AppText';
+import { BeadsIcon, BellIcon, BoxIcon, ForwardIcon, GlobeIcon, LeafIcon, MoonIcon, PinIcon, PlaneIcon, SlidersIcon, SpeakerIcon } from '@/ui/components/Icons';
+import { TreeEmblem, type LeafState } from '@/ui/components/TreeEmblem';
+import { ScreenBackground } from '@/ui/components/ScreenBackground';
+import { ScreenHeader, SectionLabel, SettingsCard, SettingsRow } from '@/ui/components/SettingsList';
+import { colors, fonts, makeStyles, type } from '@/ui/theme';
+
+/** Settings (design §٤٦): «خطتي» as a card with the tree emblem, then four named groups, each row with its icon and value. */
+export default function SettingsScreen() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const language = useAppStore((s) => s.language);
+  const digits = useAppStore((s) => s.digits);
+  const setLanguage = useAppStore((s) => s.setLanguage);
+  const place = usePrayerStore((s) => s.place);
+  const awake = useHabitStore((s) => s.awake);
+  const followed = PRAYERS.filter((p) => awake.includes(p));
+  // The emblem's leaves light for the prayers the plan follows.
+  const leaves: LeafState[] = PRAYERS.map((p) => (awake.includes(p) ? 'on' : 'up'));
+
+  const travel = getTravel();
+  const mute = getMute();
+  const backupAt = getSetting<number | null>('backupLast', null);
+  const options: { key: Language; label: string }[] = [
+    { key: 'ar', label: t('settings.languageAr') },
+    { key: 'en', label: t('settings.languageEn') },
+  ];
+
+  const segment = (
+    <View accessibilityRole="radiogroup" style={styles.segment}>
+      {options.map((o) => {
+        const on = o.key === language;
+        return (
+          <Pressable
+            key={o.key}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            hitSlop={{ top: 8, bottom: 8 }}
+            onPress={() => !on && void setLanguage(o.key)}
+            style={[styles.segBtn, on && styles.segOn]}
+          >
+            <AppText style={[styles.segText, on && styles.segTextOn]}>{o.label}</AppText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  const icon = (Icon: (p: { size?: number; color: string }) => React.JSX.Element) => <Icon size={17} color={colors.gold} />;
+
+  return (
+    <ScreenBackground stars={false}>
+      <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
+        <ScreenHeader title={t('settings.title')} backLabel={t('common.back')} />
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/settings/plan')} style={styles.hero}>
+            <TreeEmblem size={72} states={leaves} />
+            <View style={styles.heroText}>
+              <AppText style={styles.heroTitle}>{t('myPlan.title')}</AppText>
+              <AppText style={styles.heroSub}>{t('settings.planSub')}</AppText>
+              <View style={styles.chips}>
+                {followed.map((p) => (
+                  <View key={p} style={styles.chip}>
+                    <LeafIcon size={11} color="#8FD3AE" />
+                    <AppText style={styles.chipText}>{t(`prayers.${p}`)}</AppText>
+                  </View>
+                ))}
+              </View>
+            </View>
+            <ForwardIcon color={colors.textSubtle} />
+          </Pressable>
+
+          <SectionLabel>{t('settings.groupPlace')}</SectionLabel>
+          <SettingsCard>
+            <SettingsRow minHeight={50} icon={icon(PinIcon)} label={t('settings.city')} value={place?.name || undefined} chevron onPress={() => router.push('/city')} />
+            <SettingsRow minHeight={50} icon={icon(PlaneIcon)} label={t('travel.title')} value={travel.on ? t('settings.on') : t('settings.off')} chevron last onPress={() => router.push('/settings/travel')} />
+          </SettingsCard>
+
+          <SectionLabel>{t('settings.groupSound')}</SectionLabel>
+          <SettingsCard>
+            <SettingsRow minHeight={50} icon={icon(SpeakerIcon)} label={t('settings.sound')} chevron onPress={() => router.push('/settings/adhan-sound')} />
+            <SettingsRow minHeight={50} icon={icon(BellIcon)} label={t('settings.alerts')} chevron onPress={() => router.push('/settings/alerts')} />
+            <SettingsRow minHeight={50} icon={icon(MoonIcon)} label={t('mute.title')} value={mute.on ? t('mute.row', { n: localizeDigits(mute.minutes, digits) }) : t('settings.off')} chevron last onPress={() => router.push('/settings/mute')} />
+          </SettingsCard>
+
+          <SectionLabel>{t('settings.groupDhikr')}</SectionLabel>
+          <SettingsCard>
+            <SettingsRow minHeight={50} icon={icon(BeadsIcon)} label={t('azkar.settingsRow')} chevron last onPress={() => router.push('/settings/azkar')} />
+          </SettingsCard>
+
+          <SectionLabel>{t('settings.groupApp')}</SectionLabel>
+          <SettingsCard>
+            <SettingsRow minHeight={50} icon={icon(GlobeIcon)} label={t('settings.language')} right={segment} />
+            <SettingsRow minHeight={50} icon={icon(BoxIcon)} label={t('backup.title')} value={backupAt ? undefined : t('settings.backupNever')} chevron onPress={() => router.push('/settings/backup')} />
+            <SettingsRow minHeight={50} icon={icon(SlidersIcon)} label={t('settings.more')} value={t('settings.moreHint')} chevron last onPress={() => router.push('/settings/more')} />
+          </SettingsCard>
+
+          <View style={styles.foot}>
+            <TreeEmblem size={20} states={leaves} magic={false} />
+            <AppText style={styles.footer}>{t('settings.footer')}</AppText>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </ScreenBackground>
+  );
+}
+
+const styles = makeStyles(() =>
+  StyleSheet.create({
+    safe: { flex: 1, paddingHorizontal: 16, paddingTop: 14, gap: 10 },
+    hero: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(240,207,133,0.35)', backgroundColor: colors.glass },
+    heroText: { flex: 1 },
+    heroTitle: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 26, color: colors.gold },
+    heroSub: { fontSize: 12, lineHeight: 18, color: colors.textMuted },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 6 },
+    chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(143,211,174,0.35)', backgroundColor: 'rgba(143,211,174,0.1)' },
+    chipText: { fontSize: 11, lineHeight: 18, color: colors.text },
+    scroll: { flexGrow: 1, gap: 6, paddingBottom: 16 },
+    segment: {
+      flexDirection: 'row',
+      padding: 3,
+      borderRadius: 18,
+      backgroundColor: 'rgba(255,255,255,0.06)',
+    },
+    segBtn: {
+      height: 32,
+      paddingHorizontal: 12,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    segOn: { backgroundColor: 'rgba(46,74,63,0.95)' },
+    segText: { ...type.small, color: colors.textSubtle },
+    segTextOn: { color: colors.text },
+    foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 'auto', paddingTop: 8 },
+    footer: { ...type.caption, color: colors.textFaint, textAlign: 'center' },
+  }),
+);

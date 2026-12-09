@@ -1,0 +1,9 @@
+app.shajaratiman.prayeroverlay.prayer-overlay-pngs-0 /Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/build/generated/res/pngs/release
+app.shajaratiman.prayeroverlay.prayer-overlay-updated_navigation_xml-1 /Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/build/generated/updated_navigation_xml/release
+app.shajaratiman.prayeroverlay.prayer-overlay-mergeReleaseResources-2 /Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/build/intermediates/incremental/release/mergeReleaseResources/merged.dir
+app.shajaratiman.prayeroverlay.prayer-overlay-mergeReleaseResources-3 /Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/build/intermediates/incremental/release/mergeReleaseResources/stripped.dir
+app.shajaratiman.prayeroverlay.prayer-overlay-release-4 /Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/build/intermediates/merged_res/release/mergeReleaseResources
+app.shajaratiman.prayeroverlay.prayer-overlay-release-5 /Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/build/intermediates/packaged_res/release/packageReleaseResources
+app.shajaratiman.prayeroverlay.prayer-overlay-main-6 /Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/main/res
+app.shajaratiman.prayeroverlay.prayer-overlay-release-7 /Users/manar.hussein2/Downloads/shajarat-iman-source-r14/shajarat-iman/modules/prayer-overlay/android/src/release/res
+gradleHome-0 /Users/manar.hussein2/.gradle

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.shajaratiman.prayeroverlay" >
+
+    <uses-sdk android:minSdkVersion="24" />
+    <!-- Prayer overlay over other apps (F10) and exact prayer-time alarms (F07). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- «صمت الصلاة»: the person grants Do Not Disturb access once; the app then turns the ringer to vibrate/silent after the adhan and back. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- The always-on display (design 44, Android 16+): the next prayer as a Live Update (a promoted ongoing notification). -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- The adhan audio at the prayer time (F12): a mediaPlayback foreground service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <application>
+        <service
+            android:name="app.shajaratiman.prayeroverlay.AdhanPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <receiver
+            android:name="app.shajaratiman.prayeroverlay.AlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="app.shajaratiman.prayeroverlay.ActionReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="app.shajaratiman.prayeroverlay.BootReceiver"
+            android:exported="true" >
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- Home-screen widgets (design 44). The class names of the first widgets are kept so placed widgets upgrade. -->
+        <receiver
+            android:name="app.shajaratiman.prayeroverlay.LanternWidget"
+            android:exported="true"
+            android:label="@string/widget_lantern_label" >
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_lantern_info" />
+        </receiver>
+        <receiver
+            android:name="app.shajaratiman.prayeroverlay.NextPrayerWidget"
+            android:exported="true"
+            android:label="@string/widget_daytree_label" >
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_next_info" />
+        </receiver>
+        <receiver
+            android:name="app.shajaratiman.prayeroverlay.MyTreeWidget"
+            android:exported="true"
+            android:label="@string/widget_mytree_label" >
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_mytree_info" />
+        </receiver>
+        <receiver
+            android:name="app.shajaratiman.prayeroverlay.DaySkyWidget"
+            android:exported="true"
+            android:label="@string/widget_arches_label" >
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_daysky_info" />
+        </receiver>
+        <receiver
+            android:name="app.shajaratiman.prayeroverlay.DayWidget"
+            android:exported="true"
+            android:label="@string/widget_branch_label" >
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_day_info" />
+        </receiver>
+        <receiver
+            android:name="app.shajaratiman.prayeroverlay.DayLineWidget"
+            android:exported="true"
+            android:label="@string/widget_skynow_label" >
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_line_info" />
+        </receiver>
+        <receiver
+            android:name="app.shajaratiman.prayeroverlay.WidgetTick"
+            android:exported="false" />
+    </application>
+
+</manifest>
