@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +11,10 @@ import { EVENING, MORNING } from '@/features/azkar/text';
 import { dayInfo, timeline } from '@/features/calendar/events';
 import { calendarShift } from '@/features/calendar/remindRepo';
 import { LIBRARY_OCCASIONS } from '@/features/dua/occasions';
-import { ITEMS } from '@/features/hadith/heenIndex';
+import { getHadith, type HeenRecord } from '@/features/hadith/heen';
+import { getCategory, ITEMS } from '@/features/hadith/heenIndex';
+import { isSaved, toggleSaved } from '@/features/hadith/saved';
+import { hadithOfDay } from '@/features/hadith/today';
 import { azkarNow, azkarTimeOf, kahfNow } from '@/features/more/now';
 import { compassIndex, qiblaBearing } from '@/features/qibla/bearing';
 import { TOTAL_AYAT } from '@/features/quran/mushaf';
@@ -24,7 +27,7 @@ import { usePrayerStore } from '@/state/prayerStore';
 import { AppText } from '@/ui/components/AppText';
 import { useCalFormat } from '@/ui/components/calendar/useCalFormat';
 import { FruitBead } from '@/ui/components/FruitBead';
-import { BookIcon, DuaIcon, ForwardIcon, HadithIcon, LeafIcon } from '@/ui/components/Icons';
+import { BookIcon, BookmarkIcon, DuaIcon, ForwardIcon, HadithIcon } from '@/ui/components/Icons';
 import { ScreenBackground } from '@/ui/components/ScreenBackground';
 import { SurahVine } from '@/ui/components/SurahVine';
 import { colors, fonts, lc, makeStyles } from '@/ui/theme';
@@ -60,7 +63,17 @@ function Ring({ done, total, color, children }: { done: number; total: number; c
       <Svg width={46} height={46} viewBox="0 0 46 46" style={StyleSheet.absoluteFill}>
         <Circle cx={23} cy={23} r={19} fill="none" stroke={colors.borderMuted} strokeWidth={3.5} />
         {done > 0 ? (
-          <Circle cx={23} cy={23} r={19} fill="none" stroke={color} strokeWidth={3.5} strokeLinecap="round" strokeDasharray={`${(c * done) / total} ${c}`} transform="rotate(-90 23 23)" />
+          <Circle
+            cx={23}
+            cy={23}
+            r={19}
+            fill="none"
+            stroke={color}
+            strokeWidth={3.5}
+            strokeLinecap="round"
+            strokeDasharray={`${(c * done) / total} ${c}`}
+            transform="rotate(-90 23 23)"
+          />
         ) : null}
       </Svg>
       {children}
@@ -85,6 +98,114 @@ function MiniCompass({ bearing }: { bearing: number | null }) {
  * «البستان» (design §٤٣, §٤٧): the third tab. «تابع القراءة» with the khatma's vine (al-Kahf inside it on Friday), then four
  * large cards: azkar, hadith and duas, qibla, calendar. What fits the time lights up on its own card. Nothing moves here.
  */
+/**
+ * «الحديث والأدعية» (D172, design §٥٥): the one door for hadith and duas on this page. Its head opens the library; inside it
+ * «حديث اليوم» word for word (4 lines, a fixed height so the page never jumps), save, «اقرأ الشرح» (its page, which carries the HadeethEnc credit); then the
+ * occasions, each opening its duas.
+ */
+const HadithDoor = memo(function HadithDoor({ day, language, num }: { day: string; language: string; num: (n: number) => string }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const item = hadithOfDay(day);
+  const [rec, setRec] = useState<HeenRecord | null>(null);
+  const [saved, setSaved] = useState(() => isSaved(item.id));
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void getHadith(item.id).then((r) => live && setRec(r));
+    return () => {
+      live = false;
+    };
+  }, [item.id]);
+  // Saved or unsaved on the hadith page meanwhile: read again on every visit.
+  useFocusEffect(useCallback(() => setSaved(isSaved(item.id)), [item.id]));
+  const en = language === 'en' && rec?.en?.x ? rec.en : null;
+  // Until the record is read (a few ms), the index title stands in.
+  const text = rec ? (en ? en.x : rec.x) : language === 'en' ? item.en : item.ar;
+  const topic = item.cats[0] ? getCategory(item.cats[0]) : undefined;
+  const meta = [topic ? (language === 'en' ? topic.en : topic.ar) : '', rec ? (en ? en.k : rec.k) : ''].filter(Boolean).join(' · ');
+  const openHadith = () => router.push({ pathname: '/hadith/h/[id]', params: { id: item.id } });
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={t('more2.tile_library')} onPress={() => router.push('/hadith' as Href)} style={styles.door}>
+      <View style={styles.doorHead}>
+        <View style={styles.beads}>
+          <FruitBead tint="#E8B46A" size={36}>
+            <HadithIcon size={16} color={lc('#E8B46A')} />
+          </FruitBead>
+          <FruitBead tint="#F4B6A8" size={36}>
+            <DuaIcon size={16} color={lc('#F4B6A8')} />
+          </FruitBead>
+        </View>
+        <View style={styles.flex}>
+          <AppText style={styles.doorTitle} numberOfLines={1}>
+            {t('more2.tile_library')}
+          </AppText>
+          <AppText style={styles.meta} numberOfLines={1}>
+            {t('more2.libraryMeta', { h: num(ITEMS.length), d: num(LIBRARY_OCCASIONS.length) })}
+          </AppText>
+        </View>
+        <View style={styles.full}>
+          <AppText style={styles.fullText}>{t('dailyHadith.library')}</AppText>
+          <ForwardIcon size={14} color={colors.gold} />
+        </View>
+      </View>
+
+      <Pressable accessibilityRole="link" accessibilityLabel={`${t('dailyHadith.title')}. ${text}`} onPress={openHadith} style={styles.today}>
+        <View style={styles.todayHead}>
+          <AppText style={styles.todayLabel}>{t('dailyHadith.title')}</AppText>
+          <AppText style={[styles.meta, styles.flex]} numberOfLines={1}>
+            {meta}
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(saved ? 'dailyHadith.saved' : 'dailyHadith.save')}
+            accessibilityState={{ selected: saved }}
+            hitSlop={8}
+            onPress={() => setSaved(toggleSaved(item.id))}
+            style={[styles.save, saved && styles.saveOn]}
+          >
+            <BookmarkIcon size={15} color={saved ? colors.onGold : colors.textMuted} />
+          </Pressable>
+        </View>
+        <View>
+          <AppText style={styles.todayText} numberOfLines={4}>
+            {text}
+          </AppText>
+          {/* Measures the whole text once (unseen) to tell whether it was cut. */}
+          <AppText
+            style={[styles.todayText, styles.measure]}
+            onTextLayout={(e) => setLong(e.nativeEvent.lines.length > 4)}
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+          >
+            {text}
+          </AppText>
+        </View>
+        <View style={styles.todayFoot}>
+          <View style={styles.readBtn}>
+            <AppText style={styles.readText}>{t(long ? 'dailyHadith.readFull' : 'dailyHadith.read')}</AppText>
+          </View>
+        </View>
+      </Pressable>
+
+      <View style={styles.chips}>
+        <AppText style={styles.meta}>{t('dailyHadith.duas')}</AppText>
+        {LIBRARY_OCCASIONS.filter((o) => CHIPS.includes(o.id)).map((o) => (
+          <Pressable
+            key={o.id}
+            accessibilityRole="link"
+            hitSlop={6}
+            onPress={() => router.push({ pathname: '/dua/[id]', params: { id: o.id } })}
+            style={styles.chip}
+          >
+            <AppText style={styles.chipText}>{language === 'en' ? o.en : o.ar}</AppText>
+          </Pressable>
+        ))}
+      </View>
+    </Pressable>
+  );
+});
+
 export default function OrchardScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -112,7 +233,8 @@ export default function OrchardScreen() {
       : `${s.left.morning ? t('more2.azkarMid_morning', { n: num(s.left.morning) }) : t('more2.azkarDone_morning')} · ${t('more2.azkarLater')}`;
 
   const bearing = place ? qiblaBearing(place.lat, place.lng) : null;
-  const qiblaMeta = bearing === null ? t('more2.qiblaMeta') : t('more2.qiblaDir', { deg: num(Math.round(bearing)), dir: t(`qibla.dir${compassIndex(bearing)}`) });
+  const qiblaMeta =
+    bearing === null ? t('more2.qiblaMeta') : t('more2.qiblaDir', { deg: num(Math.round(bearing)), dir: t(`qibla.dir${compassIndex(bearing)}`) });
 
   let nextMeta = '';
   if (s.next) {
@@ -121,8 +243,14 @@ export default function OrchardScreen() {
     nextMeta = t(`more2.${key}`, { name: t(s.next.nameKey), n: num(n) });
   }
 
-  const card = (key: string, href: string, meta: string, art: ReactNode, on = false, extra: ReactNode = null) => (
-    <Pressable key={key} accessibilityRole="link" accessibilityLabel={`${t(`more2.tile_${key}`)}. ${meta}`} onPress={() => go(href)} style={[styles.card, on && styles.cardNow]}>
+  const card = (key: string, href: string, meta: string, art: ReactNode, on = false) => (
+    <Pressable
+      key={key}
+      accessibilityRole="link"
+      accessibilityLabel={`${t(`more2.tile_${key}`)}. ${meta}`}
+      onPress={() => go(href)}
+      style={[styles.card, on && styles.cardNow]}
+    >
       {on ? <AppText style={styles.nowTag}>{t('more2.now')}</AppText> : null}
       <View style={styles.art}>{art}</View>
       <AppText style={styles.name} numberOfLines={1} adjustsFontSizeToFit>
@@ -131,7 +259,6 @@ export default function OrchardScreen() {
       <AppText style={styles.meta} numberOfLines={2}>
         {meta}
       </AppText>
-      {extra}
     </Pressable>
   );
 
@@ -146,7 +273,11 @@ export default function OrchardScreen() {
           <View style={styles.hero}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => (s.position ? router.push({ pathname: '/mushaf/[surah]', params: { surah: String(s.position.surah), ayah: String(s.position.ayah) } }) : go('/mushaf'))}
+              onPress={() =>
+                s.position
+                  ? router.push({ pathname: '/mushaf/[surah]', params: { surah: String(s.position.surah), ayah: String(s.position.ayah) } })
+                  : go('/mushaf')
+              }
               style={styles.heroMain}
             >
               <View style={styles.heroTop}>
@@ -171,7 +302,11 @@ export default function OrchardScreen() {
               </Pressable>
             </View>
             {kahfNow(s.hour, s.weekday) ? (
-              <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/mushaf/[surah]', params: { surah: '18', ayah: '1' } })} style={styles.kahf}>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push({ pathname: '/mushaf/[surah]', params: { surah: '18', ayah: '1' } })}
+                style={styles.kahf}
+              >
                 <AppText style={[styles.kahfText, styles.flex]}>{t('more2.kahf')}</AppText>
                 <View style={styles.readBtn}>
                   <AppText style={styles.readText}>{t('more2.read')}</AppText>
@@ -180,41 +315,18 @@ export default function OrchardScreen() {
             ) : null}
           </View>
 
-          <View style={styles.grid}>
+          <HadithDoor key={s.day} day={s.day} language={language} num={num} />
+
+          {/* The three tools in one row (D172, §٥٥): the azkar ring (gold with «الآن» in its time), the compass, the date. */}
+          <View style={styles.tools}>
             {card(
               'azkar',
               lit ? `/azkar?time=${lit}` : '/azkar',
               azkarMeta,
-              <>
-                <Ring done={done} total={total} color={lit ? colors.gold : colors.leafLight}>
-                  <AppText style={styles.ringNum}>{num(done)}</AppText>
-                </Ring>
-                <FruitBead tint="#8FD3AE">
-                  <LeafIcon size={18} color={colors.leafLight} />
-                </FruitBead>
-              </>,
+              <Ring done={done} total={total} color={lit ? colors.gold : colors.leafLight}>
+                <AppText style={styles.ringNum}>{num(done)}</AppText>
+              </Ring>,
               !!lit,
-            )}
-            {card(
-              'library',
-              '/hadith',
-              t('more2.libraryMeta', { h: num(ITEMS.length), d: num(LIBRARY_OCCASIONS.length) }),
-              <>
-                <FruitBead tint="#E8B46A">
-                  <HadithIcon size={18} color="#E8B46A" />
-                </FruitBead>
-                <FruitBead tint="#F4B6A8">
-                  <DuaIcon size={18} color="#F4B6A8" />
-                </FruitBead>
-              </>,
-              false,
-              <View style={styles.chips}>
-                {LIBRARY_OCCASIONS.filter((o) => CHIPS.includes(o.id)).map((o) => (
-                  <AppText key={o.id} style={styles.chip}>
-                    {language === 'en' ? o.en : o.ar}
-                  </AppText>
-                ))}
-              </View>,
             )}
             {card('qibla', '/qibla', qiblaMeta, <MiniCompass bearing={bearing} />)}
             {card(
@@ -258,17 +370,52 @@ const styles = makeStyles(() =>
     kahfText: { fontSize: 14, lineHeight: 22, color: colors.text },
     readBtn: { minHeight: 32, paddingHorizontal: 16, borderRadius: 16, backgroundColor: colors.goldLight, alignItems: 'center', justifyContent: 'center' },
     readText: { fontFamily: fonts.bold, fontSize: 13, color: colors.onGold },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-    card: { width: '47%', flexGrow: 1, minHeight: 166, padding: 14, gap: 4, borderRadius: 22, borderWidth: 1, borderColor: colors.borderMuted, backgroundColor: colors.glass },
+    tools: { flexDirection: 'row', gap: 10 },
+    card: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: 150,
+      padding: 12,
+      gap: 3,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: colors.borderMuted,
+      backgroundColor: colors.glass,
+    },
+    door: { padding: 14, gap: 12, borderRadius: 24, borderWidth: 1, borderColor: colors.borderMuted, backgroundColor: colors.glass },
+    doorHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    beads: { flexDirection: 'row', gap: 6 },
+    doorTitle: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 26, color: colors.textStrong },
+    today: { padding: 12, gap: 6, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(232,180,106,0.32)', backgroundColor: 'rgba(232,180,106,0.07)' },
+    todayHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    todayLabel: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 22, color: lc('#E8B46A') },
+    save: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: colors.borderMuted, alignItems: 'center', justifyContent: 'center' },
+    saveOn: { backgroundColor: colors.goldLight, borderColor: colors.goldLight },
+    todayText: { fontSize: 15, lineHeight: 26, height: 104, color: colors.text },
+    measure: { position: 'absolute', top: 0, start: 0, end: 0, height: undefined, opacity: 0 },
+    todayFoot: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    chipText: { fontSize: 12, lineHeight: 18, color: colors.textMuted },
     cardNow: { borderColor: lc('#F0CF85'), backgroundColor: 'rgba(240,207,133,0.08)' },
-    nowTag: { position: 'absolute', top: 10, end: 10, overflow: 'hidden', paddingHorizontal: 10, borderRadius: 10, fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 20, color: colors.onGold, backgroundColor: colors.goldLight },
+    nowTag: {
+      position: 'absolute',
+      top: 10,
+      end: 10,
+      overflow: 'hidden',
+      paddingHorizontal: 10,
+      borderRadius: 10,
+      fontFamily: fonts.bold,
+      fontSize: 11.5,
+      lineHeight: 20,
+      color: colors.onGold,
+      backgroundColor: colors.goldLight,
+    },
     art: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginBottom: 'auto' },
     ring: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
     ringNum: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 22, color: colors.textStrong },
-    name: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 25, color: colors.textStrong, marginTop: 8 },
+    name: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 25, color: colors.textStrong, marginTop: 6 },
     meta: { fontSize: 12, lineHeight: 18, color: colors.textSubtle },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 2 },
-    chip: { overflow: 'hidden', paddingHorizontal: 7, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(244,182,168,0.45)', fontSize: 10.5, lineHeight: 17, color: colors.textMuted },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+    chip: { minHeight: 30, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(244,182,168,0.45)' },
     date: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
     dateDay: { fontFamily: fonts.bold, fontSize: 32, lineHeight: 46, color: lc('#B8C4F0') },
     dateMonth: { flexShrink: 1, fontSize: 12, lineHeight: 17, color: lc('#B8C4F0') },

@@ -1,10 +1,12 @@
 import type { DayRecord } from '@/features/habit/ladder';
 import type { Prayer } from '@/features/prayer/types';
-import { buildHistory, wiltStage, type Blossom } from '@/features/rewards/history';
+import { buildHistory, wiltStage, type Blossom, type Fruit } from '@/features/rewards/history';
 import { bakeKey } from '@/features/rewards/key';
 import { buildRoots } from '@/features/rewards/roots';
 import { growthOf, levelsOf, limbShare, makeBranches } from '@/features/rewards/growth';
 import { underPill } from '@/features/rewards/crown';
+import { leafPath } from '@/features/rewards/shapes';
+import { ownerOf } from '@/features/rewards/skeleton';
 import { buildTree } from '@/features/rewards/tree';
 
 const date = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
@@ -205,5 +207,108 @@ describe('fruit and petals (D30, F11)', () => {
     const key = (f: ReturnType<typeof fruit>[], p: string[]) => bakeKey(build(f, p).input, false);
     expect(key([fruit('juz_1')], [])).not.toBe(key([], []));
     expect(key([], ['2026-01-01'])).not.toBe(key([], []));
+  });
+});
+
+describe('where the motion grows things: exactly where they are painted (design §٤٩)', () => {
+  const PLAYS = ['leaf', 'golden', 'blossom', 'fruit', 'dew', 'firefly'];
+  const many = (n: number): Fruit[] => Array.from({ length: n }, (_, i) => ({ id: `m${i}`, attachedTo: null, large: false }));
+  const build = (days: number, fruits = many(0), blossoms: Blossom[] = []) => {
+    const input = buildHistory({
+      records: [...prayed(days, 'maghrib'), ...prayed(days, 'isha')],
+      awake: ['maghrib', 'isha'],
+      sunnahDone: new Set(),
+      blossoms,
+      fruits,
+      day: undefined,
+      dayKey: '2027-06-01',
+      now: 0,
+      current: null,
+      paused: false,
+    });
+    return buildTree(input);
+  };
+
+  it('every element that plays has a painted look on a shown node of the right branch', () => {
+    const m = build(40, many(3), [{ id: 'blossom:fil:1', unitId: 'fil', part: 1, date: '2026-01-01', large: false }]);
+    const playing = m.elements.filter((e) => PLAYS.includes(e.kind));
+    expect(playing.length).toBeGreaterThan(20);
+    for (const e of playing) {
+      expect(e.look).toBeDefined();
+      expect(e.look!.node).toBeGreaterThanOrEqual(0);
+      const prayer = /:(fajr|dhuhr|asr|maghrib|isha)$/.exec(e.id)?.[1];
+      if (prayer && e.id.startsWith('leaf:')) expect(ownerOf(e.look!.node)).toBe(prayer);
+      if (e.kind === 'blossom') expect(ownerOf(e.look!.node).startsWith('s')).toBe(true);
+    }
+    expect(Object.keys(m.reveal)).toEqual(expect.arrayContaining(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']));
+  });
+
+  it('a settled leaf grows as the very crown leaf the picture paints (same place, size, angle and green)', () => {
+    const m = build(40);
+    const leaves = m.elements.filter((e) => e.kind === 'leaf' && e.look);
+    for (const e of leaves.slice(0, 30)) {
+      const { x, y, size, ang, color } = e.look!;
+      const d = leafPath(x, y, size, ang);
+      expect(m.shapes.some((sh) => sh.fill === color && sh.d.includes(d))).toBe(true);
+    }
+  });
+
+  it('fruit never stack: each sits on its own branch end while there are enough', () => {
+    const m = build(400, many(8));
+    const spots = m.elements.filter((e) => e.kind === 'fruit').map((e) => `${e.x.toFixed(1)},${e.y.toFixed(1)}`);
+    expect(spots).toHaveLength(8);
+    expect(new Set(spots).size).toBe(8);
+  });
+
+  it('a new fruit never moves the fruit already shown, however many there are', () => {
+    let before = build(400, many(1)).elements.filter((e) => e.kind === 'fruit');
+    for (let n = 2; n <= 26; n++) {
+      const now = build(400, many(n)).elements.filter((e) => e.kind === 'fruit');
+      for (const f of before) expect(now.find((x) => x.id === f.id)).toEqual(f);
+      before = now;
+    }
+  });
+
+  it('the motes of light in the air are their own still layer: only the tree sways', () => {
+    const m = build(400);
+    const mote = (sh: (typeof m.shapes)[number]) =>
+      typeof sh.fill === 'object' && sh.fill !== null && 'colors' in sh.fill && /^rgba\((255,231,168|190,255,220),0\.55\)$/.test(sh.fill.colors[0]);
+    expect(m.air.length).toBeGreaterThan(10);
+    const spark = (sh: (typeof m.shapes)[number]) => sh.fill === 'rgba(255,236,180,0.6)';
+    expect(m.air.filter(mote).length).toBe(m.air.filter((sh) => !spark(sh)).length / 2); // a soft halo and a bright core each
+    expect(m.shapes.some(mote)).toBe(false);
+    expect(m.air.some(spark)).toBe(true); // the crown sparkles stay still too
+    expect(m.shapes.some(spark)).toBe(false);
+  });
+
+  it('the Qiyam star leaves are lights in the air too: they stay still while the tree sways', () => {
+    const input = buildHistory({
+      records: [...prayed(400, 'maghrib'), ...prayed(400, 'isha')],
+      awake: ['maghrib', 'isha'],
+      sunnahDone: new Set(['2027-05-01|sunnah_qiyam', '2027-05-02|sunnah_qiyam']),
+      blossoms: [],
+      fruits: [],
+      day: undefined,
+      dayKey: '2027-06-01',
+      now: 0,
+      current: null,
+      paused: false,
+    });
+    const m = buildTree(input);
+    const star = (sh: (typeof m.shapes)[number]) => sh.fill === '#CFE8FF';
+    expect(m.elements.filter((e) => e.kind === 'starLeaf')).toHaveLength(2);
+    expect(m.air.some(star)).toBe(true);
+    expect(m.shapes.some(star)).toBe(false);
+  });
+
+  it('two fruits of one blossom hang side by side, never one on the other', () => {
+    const fil = { id: 'blossom:fil:1', unitId: 'fil', part: 1, date: '2026-01-01', large: false };
+    const one = [{ id: 'quran_1', attachedTo: 'blossom:fil:1', large: false }];
+    const two = [...one, { id: 'story_fil', attachedTo: 'blossom:fil:1', large: false }];
+    const a = build(40, one, [fil]).elements.find((e) => e.id === 'fruit:quran_1')!;
+    const m = build(40, two, [fil]).elements;
+    const [p, q] = ['fruit:quran_1', 'fruit:story_fil'].map((id) => m.find((e) => e.id === id)!);
+    expect(p).toEqual(a); // the first one stays where it was
+    expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(p.size + q.size * 0.6);
   });
 });

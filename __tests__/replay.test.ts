@@ -1,4 +1,4 @@
-import { MAX_FRUIT, MAX_STEPS, planReplay, seenKey, TOTAL_MS, type ReplayElement } from '@/features/rewards/replay';
+import { GAP_MS, MAX_FRUIT, MAX_STEPS, planReplay, replayEnd, seenKey, type ReplayElement } from '@/features/rewards/replay';
 
 const el = (id: string, kind: string): ReplayElement => ({ id, kind, x: 0, y: 0 });
 
@@ -22,12 +22,32 @@ describe('replay of new growth', () => {
     expect(planReplay([prayed], new Set([seenKey(prayed)])).steps).toEqual([]);
   });
 
-  it('puts fruit first, then blossoms, then the newest leaves', () => {
+  it('puts fruit first, then blossoms, then the newest leaves (design §٤٩)', () => {
     const all = [el('leaf:2026-01-01:isha', 'leaf'), el('leaf:2026-01-03:isha', 'leaf'), el('blossom:fil:1', 'blossom'), el('fruit:story_fil', 'fruit'), el('leaf:2026-01-02:isha', 'golden')];
-    expect(planReplay(all, new Set()).steps.map((s) => s.id)).toEqual(['fruit:story_fil', 'blossom:fil:1', 'leaf:2026-01-02:isha', 'leaf:2026-01-03:isha', 'leaf:2026-01-01:isha']);
+    expect(planReplay(all, new Set()).steps.map((s) => s.id)).toEqual(['fruit:story_fil', 'blossom:fil:1', 'leaf:2026-01-02:isha']);
+    const leaves = [el('leaf:2026-01-01:isha', 'leaf'), el('leaf:2026-01-03:isha', 'leaf'), el('leaf:2026-01-02:isha', 'leaf'), el('leaf:2026-01-04:isha', 'leaf')];
+    expect(planReplay(leaves, new Set()).steps.map((s) => s.id)).toEqual(['leaf:2026-01-04:isha', 'leaf:2026-01-03:isha', 'leaf:2026-01-02:isha']);
   });
 
-  it('never animates more than 10 steps, 2 fruit, or longer than about 3 seconds', () => {
+  it('plays the pieces one after another, never overlapping, each calm (3–3.8 s)', () => {
+    const all = [el('fruit:juz_1', 'fruit'), el('blossom:fil:1', 'blossom'), el('leaf:2026-01-01:asr', 'golden')];
+    const { steps } = planReplay(all, new Set());
+    expect(steps[0].startMs).toBe(0);
+    steps.slice(1).forEach((s, i) => expect(s.startMs).toBe(steps[i].startMs + steps[i].durMs + GAP_MS));
+    for (const s of steps) {
+      expect(s.durMs).toBeGreaterThanOrEqual(3000);
+      expect(s.durMs).toBeLessThanOrEqual(3800);
+    }
+    expect(replayEnd(steps)).toBe(steps[2].startMs + steps[2].durMs);
+    expect(replayEnd([])).toBe(0);
+  });
+
+  it('carries the painted look to the step', () => {
+    const look = { x: 1, y: 2, size: 11, ang: 0.5, node: 7, color: '#8FD3AE' };
+    expect(planReplay([{ ...el('leaf:2026-01-01:asr', 'leaf'), look }], new Set()).steps[0].look).toEqual(look);
+  });
+
+  it('never animates more than 3 pieces or 2 fruit; the rest just appears', () => {
     const all = [
       ...Array.from({ length: 5 }, (_, i) => el(`fruit:f${i}`, 'fruit')),
       ...Array.from({ length: 30 }, (_, i) => el(`leaf:2026-01-${String(i + 1).padStart(2, '0')}:isha`, 'leaf')),
@@ -35,7 +55,6 @@ describe('replay of new growth', () => {
     const { steps, fresh } = planReplay(all, new Set());
     expect(steps).toHaveLength(MAX_STEPS);
     expect(steps.filter((s) => s.kind === 'fruit')).toHaveLength(MAX_FRUIT);
-    expect(Math.max(...steps.map((s) => s.startMs + s.durMs))).toBeLessThanOrEqual(TOTAL_MS);
     expect(fresh).toHaveLength(35); // the rest still counts as seen: it just appears
   });
 
@@ -46,10 +65,9 @@ describe('replay of new growth', () => {
     expect(fresh).toHaveLength(3);
   });
 
-  it('plays dew and firefly lights after the rest, and each piece is at most 1.6 s', () => {
-    const all = [el('dew:2026-01-01', 'dew'), el('firefly:2026-01-01', 'firefly'), el('leaf:2026-01-01:asr', 'leaf'), el('blossom:fil:1', 'blossom')];
-    const { steps } = planReplay(all, new Set());
-    expect(steps.map((s) => s.kind)).toEqual(['blossom', 'leaf', 'dew', 'firefly']);
-    expect(Math.max(...steps.map((s) => s.durMs))).toBeLessThanOrEqual(1600);
+  it('plays dew and firefly lights after the rest', () => {
+    const all = [el('dew:2026-01-01', 'dew'), el('firefly:2026-01-01', 'firefly'), el('leaf:2026-01-01:asr', 'leaf')];
+    expect(planReplay(all, new Set()).steps.map((s) => s.kind)).toEqual(['leaf', 'dew', 'firefly']);
+    expect(planReplay([...all, el('blossom:fil:1', 'blossom')], new Set()).steps.map((s) => s.kind)).toEqual(['blossom', 'leaf', 'dew']);
   });
 });

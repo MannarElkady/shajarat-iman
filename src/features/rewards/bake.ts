@@ -18,12 +18,17 @@ const folder = () => new Directory(Paths.cache, 'tree');
 /** The still layer (glow, soil, roots) that goes with a baked tree picture. */
 export const backOf = (treeUri: string) => treeUri.replace(/tree-([^/]+)\.png$/, 'back-$1.png');
 
-/** The file of an already baked tree (its still layer next to it), or null. */
+/** The still layer over it (the motes of light in the air) that goes with a baked tree picture. */
+export const airOf = (treeUri: string) => treeUri.replace(/tree-([^/]+)\.png$/, 'air-$1.png');
+
+const LAYERS = ['tree', 'back', 'air'] as const;
+type Layers = Record<(typeof LAYERS)[number], Uint8Array>;
+
+/** The file of an already baked tree (its still layers next to it), or null. */
 export function bakedFile(key: string): string | null {
   try {
     const file = new File(folder(), `tree-${key}.png`);
-    const back = new File(folder(), `back-${key}.png`);
-    return file.exists && back.exists ? file.uri : null;
+    return LAYERS.every((l) => new File(folder(), `${l}-${key}.png`).exists) ? file.uri : null;
   } catch {
     return null;
   }
@@ -34,9 +39,9 @@ function tidy(keep: string) {
   try {
     const old = folder()
       .list()
-      .filter((f): f is File => f instanceof File && f.name !== `tree-${keep}.png` && f.name !== `back-${keep}.png`);
-    // Two files per picture (tree + still layer): keep the newest two pictures besides this one.
-    old.slice(0, Math.max(0, old.length - 4)).forEach((f) => f.delete());
+      .filter((f): f is File => f instanceof File && !LAYERS.some((l) => f.name === `${l}-${keep}.png`));
+    // Three files per picture (tree + two still layers): keep the newest two pictures besides this one.
+    old.slice(0, Math.max(0, old.length - 2 * LAYERS.length)).forEach((f) => f.delete());
   } catch {
     /* a leftover file does no harm */
   }
@@ -45,7 +50,7 @@ function tidy(keep: string) {
 const inflight = new Map<string, Promise<string | null>>();
 
 /** One bake per picture at a time: asking again while it is being drawn waits for the same drawing. */
-export function bakeTree(key: string, draw: () => Promise<{ tree: Uint8Array; back: Uint8Array } | null>): Promise<string | null> {
+export function bakeTree(key: string, draw: () => Promise<Layers | null>): Promise<string | null> {
   const running = inflight.get(key);
   if (running) return running;
   const job = bakeOnce(key, draw).finally(() => inflight.delete(key));
@@ -53,7 +58,7 @@ export function bakeTree(key: string, draw: () => Promise<{ tree: Uint8Array; ba
   return job;
 }
 
-async function bakeOnce(key: string, draw: () => Promise<{ tree: Uint8Array; back: Uint8Array } | null>): Promise<string | null> {
+async function bakeOnce(key: string, draw: () => Promise<Layers | null>): Promise<string | null> {
   try {
     const have = bakedFile(key);
     if (have) {
@@ -64,12 +69,13 @@ async function bakeOnce(key: string, draw: () => Promise<{ tree: Uint8Array; bac
     if (!bytes) return null;
     const dir = folder();
     if (!dir.exists) dir.create();
-    const back = new File(dir, `back-${key}.png`);
-    back.create({ overwrite: true });
-    back.write(bytes.back);
+    // The tree last: a tree file is taken as a finished picture.
+    for (const l of ['back', 'air', 'tree'] as const) {
+      const f = new File(dir, `${l}-${key}.png`);
+      f.create({ overwrite: true });
+      f.write(bytes[l]);
+    }
     const file = new File(dir, `tree-${key}.png`);
-    file.create({ overwrite: true });
-    file.write(bytes.tree);
     tidy(key);
     setSetting('treeLast', file.uri);
     return file.uri;

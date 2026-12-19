@@ -2,7 +2,7 @@
  * The living tree (F05, D2 mockup art). Tree coordinates are the mockup's; the renderer scales
  * them by TREE around the trunk. Deterministic: placement comes from each element's id. Pure.
  */
-import { getScheme } from '@/ui/theme';
+import { getScheme, toLamp } from '@/ui/theme';
 import { PRAYERS, type Prayer } from '@/features/prayer/types';
 
 import { growthOf, limbShare, LIMBS, limbWidth, STORY_LIMBS, type Branch } from './growth';
@@ -25,6 +25,7 @@ import {
   taper,
   veinPath,
   type Curve,
+  type Paint,
   type Shape,
 } from './shapes';
 
@@ -44,10 +45,42 @@ const SLEEP_GREENS = ['#4F6A60', '#5B776C'];
 const WILT = { fresh: '#6FA585', drooping: '#A9A06A', wilted: '#9C8A63' };
 const DROOP = { fresh: 0, drooping: 0.45, wilted: 0.85 };
 
-export type TreeElement = { id: string; kind: 'leaf' | 'golden' | 'dried' | 'wilting' | 'leaflet' | 'blossom' | 'fruit' | 'sunBlossom' | 'starLeaf' | 'lantern' | 'dew' | 'firefly'; x: number; y: number; size: number };
+/**
+ * Where and how the picture paints a new thing (design §٤٩), for the growth motion: its painted spot, size, angle and
+ * colour, and the skeleton node it grows from (`limbU`: it sits on the limb curve itself, at that share). `hang`: the
+ * twig a fruit hangs from under its blossom.
+ */
+/**
+ * How and where a new thing is painted, for the growth motion (design §٤٩): its spot, size, angle and colour, the skeleton
+ * node it grows on, `vein` (a made-up leaf's gold vein), `line` (a crown leaf's faint vein), `glow` (today's leaf),
+ * `limbU` (a leaf resting on the limb itself, how far along) and `hang` (where a fruit's stem starts).
+ */
+export type Look = {
+  x: number;
+  y: number;
+  size: number;
+  ang: number;
+  node: number;
+  color?: string;
+  vein?: boolean;
+  line?: { color: string; width: number };
+  glow?: boolean;
+  limbU?: number;
+  hang?: [number, number];
+};
+export type TreeElement = {
+  id: string;
+  kind: 'leaf' | 'golden' | 'dried' | 'wilting' | 'leaflet' | 'blossom' | 'fruit' | 'sunBlossom' | 'starLeaf' | 'lantern' | 'dew' | 'firefly';
+  x: number;
+  y: number;
+  size: number;
+  look?: Look;
+};
 export type TreeModel = {
   /** The tree, in tree space (scaled by `scale` about the ground point). */
   shapes: Shape[];
+  /** The lights in the air around the crown (Qiyam star leaves, sparkles, motes), in tree space, drawn just over the tree: they stay still while it sways. */
+  air: Shape[];
   /** Sky glow and soil, fixed, in screen coordinates. */
   ground: Shape[];
   /** The roots, in screen coordinates, scaled by `scale` about the ground point. */
@@ -56,6 +89,8 @@ export type TreeModel = {
   /** How strongly the ground and roots show (they fade in as the tree grows). */
   groundAlpha: number;
   elements: TreeElement[];
+  /** How many skeleton nodes each limb and story branch shows (owner → count), so the motion knows which wood is new. */
+  reveal: Record<string, number>;
 };
 
 /** Merges many same-colour paths into one shape, so hundreds of leaves stay fast. */
@@ -68,10 +103,16 @@ function batch() {
       else map.set(key, { d, ...style });
     },
     shapes: () => [...map.values()],
+    /** The order its shape is drawn in (later ones lie on top). */
+    rank: (key: string) => [...map.keys()].indexOf(key),
   };
 }
 
-const ROOT_T: Curve = [[184.6, 376.8], [133.4, 392.8], [74.2, 431.2]];
+const ROOT_T: Curve = [
+  [184.6, 376.8],
+  [133.4, 392.8],
+  [74.2, 431.2],
+];
 const mirror390 = (c: Curve): Curve => c.map(([x, y]) => [390 - x, y]) as Curve;
 const f1 = (n: number) => n.toFixed(1);
 
@@ -111,19 +152,29 @@ function trunkAndJoint(woody: number, wide: number): { back: Shape[]; trunk: Sha
   const back: Shape[] = [
     { d: ellipsePath(196, 394, 100, 14), glow: { color: 'rgba(6,8,5,0.6)', blur: 9 } },
     ...roots.map((c): Shape => ({ d: taper(c, 26, 8.4, 30), fill: { from: c[0], to: c[2], colors: ['#3C2F22', '#2F251B'] } })),
-    { d: taper([[195, 384], [195, 410], [195, 436]], 12, 4, 18), fill: '#33281D' },
+    {
+      d: taper(
+        [
+          [195, 384],
+          [195, 410],
+          [195, 436],
+        ],
+        12,
+        4,
+        18,
+      ),
+      fill: '#33281D',
+    },
     { d: fillet(false), fill: '#382C20' },
     { d: fillet(true), fill: '#382C20' },
   ];
   const front: Shape[] = [
-    ...roots.map(
-      (c): Shape => ({
-        d: line(Array.from({ length: 31 }, (_, i) => at(c, i / 30))),
-        stroke: { from: c[0], to: c[2], colors: ['rgba(255,224,150,0.75)', 'rgba(120,240,200,0.35)'] },
-        width: 1.1,
-        glow: { color: 'rgba(255,214,130,0.7)', blur: 2 },
-      }),
-    ),
+    ...roots.map((c): Shape => ({
+      d: line(Array.from({ length: 31 }, (_, i) => at(c, i / 30))),
+      stroke: { from: c[0], to: c[2], colors: ['rgba(255,224,150,0.75)', 'rgba(120,240,200,0.35)'] },
+      width: 1.1,
+      glow: { color: 'rgba(255,214,130,0.7)', blur: 2 },
+    })),
     { d: circlePath(196, 386, 30), fill: { center: [196, 386], radius: 30, colors: ['rgba(255,214,130,0.26)', 'rgba(255,214,130,0)'] } },
   ];
   return { back, trunk, front };
@@ -175,6 +226,7 @@ function restingPlace(leaf: { id: string; prayer: Prayer }, slot: number, count:
     ang: p.ang + side * (0.7 + r() * 0.6),
     pick: r(),
     size: 11 + r() * 5,
+    u,
   };
 }
 
@@ -183,38 +235,79 @@ function fruitShapes(input: TreeInput, elements: TreeElement[], branches: Record
   const out: Shape[] = [];
   // Fruit hangs on real branches (never in the air above a small tree).
   const wood = PRAYERS.flatMap((p) => branches[p]);
+  const free = wood.filter((b) => !underPill(b.c[2][0], b.c[2][1] + 8));
+  const endKey = (b: Branch) => `${b.c[2][0]},${b.c[2][1]}`;
+  // Fruit spreads evenly over the crown (a fixed sunflower spiral), each on the nearest real wood.
+  const wantOf = (k: number) => {
+    const rad = 0.32 + 0.62 * Math.sqrt((k + 0.5) / 40);
+    return { x: 196 + Math.cos(k * 2.39996) * 112 * rad, y: 150 + Math.sin(k * 2.39996) * 92 * rad };
+  };
+  const nearest = (want: { x: number; y: number }, skip: Set<string>) => {
+    let best: Branch | null = null;
+    let bd = Infinity;
+    for (const b of free) {
+      const d = Math.hypot(b.c[2][0] - want.x, b.c[2][1] - want.y);
+      if (d < bd && !skip.has(endKey(b))) {
+        bd = d;
+        best = b;
+      }
+    }
+    return best;
+  };
+  // A fruit never hides behind another (D167): in the order they were earned, each one takes the nearest branch end no
+  // earlier fruit holds. A fruit's place depends only on the fruit before it, so a new fruit never moves an old one.
+  const first = new Map<number, Branch | null>();
+  const claimed = new Set<string>();
+  input.fruits.forEach((f, k) => {
+    if (f.attachedTo && elements.some((e) => e.id === f.attachedTo)) return;
+    const b = nearest(wantOf(k), claimed);
+    first.set(k, b);
+    if (b) claimed.add(endKey(b));
+  });
+  // Two fruits of one blossom (a one-part story's first session and its end) hang side by side, like cherries.
+  const onBlossom = new Map<string, number>();
   for (const f of input.fruits) {
     const blossom = f.attachedTo ? elements.find((e) => e.id === f.attachedTo) : undefined;
     const r = randomFor(`fruit:${f.id}`);
     const branch = wood[Math.floor(r() * wood.length)];
-    // Fruit spreads evenly over the crown (a fixed sunflower spiral), each on the nearest real wood.
     const k = input.fruits.indexOf(f);
-    const rad = 0.32 + 0.62 * Math.sqrt((k + 0.5) / 40);
-    const want = { x: 196 + Math.cos(k * 2.39996) * 112 * rad, y: 150 + Math.sin(k * 2.39996) * 92 * rad };
     let spot = at(branch.c, 0.5 + 0.5 * r());
-    let bd = Infinity;
-    for (const b of wood) {
-      const e = { x: b.c[2][0], y: b.c[2][1] };
-      const d = Math.hypot(e.x - want.x, e.y - want.y);
-      if (d < bd && !underPill(e.x, e.y + 8)) {
-        bd = d;
-        spot = { ...e, ang: 0 };
-      }
+    let node = branch.node ?? -1;
+    const end = first.get(k);
+    if (end) {
+      spot = { x: end.c[2][0], y: end.c[2][1], ang: 0 };
+      node = end.node ?? node;
     }
     const size = f.large ? 10.5 : f.id.startsWith('juz_') ? 5.8 : 6.6;
     const hang = blossom ? HANG.get(blossom.id) : undefined;
-    const x = hang ? hang.x : blossom ? blossom.x + 11 : spot.x;
+    const n = blossom ? (onBlossom.get(blossom.id) ?? 0) : 0;
+    if (blossom) onBlossom.set(blossom.id, n + 1);
+    const dx = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (size * 1.7);
+    const x = (hang ? hang.x : blossom ? blossom.x + 11 : spot.x) + dx;
     const y = hang ? hang.y + 6 + size : blossom ? blossom.y + 13 : spot.y + 5;
     out.push({
       d: circlePath(x, y, size),
       fill: { center: [x - size * 0.3, y - size * 0.3], radius: size * 1.2, colors: ['#FFF0C2', '#F2B65A', '#B9702C'] },
       glow: { color: 'rgba(255,190,90,0.55)', blur: 5 },
     });
-    if (hang) out.unshift({ d: `M${f1(hang.x)} ${f1(hang.y)} Q${f1(hang.x + 3)} ${f1((hang.y + y - size) / 2)} ${f1(x)} ${f1(y - size)}`, stroke: '#7A5C38', width: 1.4 });
+    if (hang)
+      out.unshift({
+        d: `M${f1(hang.x)} ${f1(hang.y)} Q${f1(hang.x + 3)} ${f1((hang.y + y - size) / 2)} ${f1(x)} ${f1(y - size)}`,
+        stroke: '#7A5C38',
+        width: 1.4,
+      });
     else out.push({ d: `M${f1(x)} ${f1(y - size)} Q${f1(x + 2)} ${f1(y - size - 5)} ${f1(x + 6)} ${f1(y - size - 6)}`, stroke: '#6FBF8E', width: 1.6 });
     out.push({ d: ellipsePath(x - size * 0.35, y - size * 0.4, size * 0.28, size * 0.18, -0.6), fill: 'rgba(255,252,235,0.75)' });
     out.push({ d: arcPath(x, y, size * 0.92, 0.3), stroke: 'rgba(255,240,200,0.35)', width: 0.8 });
-    elements.push({ id: `fruit:${f.id}`, kind: 'fruit', x, y, size });
+    const hangNode = blossom ? HANG_NODE.get(blossom.id) : undefined;
+    elements.push({
+      id: `fruit:${f.id}`,
+      kind: 'fruit',
+      x,
+      y,
+      size,
+      look: { x, y, size, ang: 0, node: hangNode ?? node, hang: hang ? [hang.x, hang.y] : undefined },
+    });
   }
   return out;
 }
@@ -224,7 +317,13 @@ function petalShapes(days: string[], spots: { x: number; y: number }[]): Shape[]
   // Petals rest on the leaves of the lower crown (they come from the tree, not the air).
   let d = '';
   const placed = spots.filter((s) => s.y > 150 && !underPill(s.x, s.y));
-  const low = placed.length ? placed : [{ x: 196, y: 228 }, { x: 214, y: 232 }, { x: 180, y: 232 }];
+  const low = placed.length
+    ? placed
+    : [
+        { x: 196, y: 228 },
+        { x: 214, y: 232 },
+        { x: 180, y: 232 },
+      ];
   for (const day of days.slice(-8)) {
     for (let i = 0; i < 3; i++) {
       const r = randomFor(`petal:${day}:${i}`);
@@ -237,13 +336,23 @@ function petalShapes(days: string[], spots: { x: number; y: number }[]): Shape[]
 
 /** Where a story's blossom hangs from its branch: its fruit hangs from the same twig. */
 const HANG = new Map<string, { x: number; y: number }>();
+/** The skeleton node each blossom hangs from (for the growth motion). */
+const HANG_NODE = new Map<string, number>();
 /** Where the ring pills and the countdown sit, in tree space of a grown tree: nothing grows under them. */
 /** Light from above: 0 deep inside / low, 1 high on the outside of the crown. */
 const lightAt = (x: number, y: number) => 0.15 + 0.7 * Math.max(0, Math.min(1, 0.45 + (165 - y) / 230 + (Math.hypot(x - 205, (y - 165) * 1.15) - 80) / 420));
 const LIT_GREENS = ['#245A44', '#2F6E52', '#3E8A66', '#4C9C73', '#5FB08A', '#78C69A'];
 
-function blossoms(list: Blossom[], elements: TreeElement[], woody: number, front: ReturnType<typeof batch>, back: ReturnType<typeof batch>): { wood: Shape[]; flowers: Shape[] } {
+function blossoms(
+  list: Blossom[],
+  elements: TreeElement[],
+  woody: number,
+  front: ReturnType<typeof batch>,
+  back: ReturnType<typeof batch>,
+): { wood: Shape[]; flowers: Shape[]; reveal: Record<string, number> } {
   HANG.clear();
+  HANG_NODE.clear();
+  const reveal: Record<string, number> = {};
   const wood: Shape[] = [];
   const flowers: Shape[] = [];
   // Stories in reading order; story k grows branch k % 6 (a gap between the prayer limbs).
@@ -265,10 +374,19 @@ function blossoms(list: Blossom[], elements: TreeElement[], woody: number, front
     const w0 = 3 + 3.5 * share;
     const g = growStory(k, share, w0);
     if (!g) return;
+    reveal[`s${k}`] = g.count;
     // Same wood as the prayer limbs; a soft rose vein instead of the gold one.
     const c = g.limb.c;
-    wood.push({ d: taper(c, g.limb.w0, g.limb.w1), fill: { from: c[0], to: c[2], colors: [mix('#5C8A66', '#7A5E3E', woody), mix('#7ACFA2', '#A08058', woody)] } });
-    wood.push({ d: line(Array.from({ length: 21 }, (_, i) => at(c, i / 20))), stroke: { from: c[0], to: c[2], colors: ['rgba(255,200,190,0.1)', 'rgba(255,205,195,0.75)'] }, width: 0.9, glow: { color: 'rgba(255,190,180,0.6)', blur: 2.5 } });
+    wood.push({
+      d: taper(c, g.limb.w0, g.limb.w1),
+      fill: { from: c[0], to: c[2], colors: [mix('#5C8A66', '#7A5E3E', woody), mix('#7ACFA2', '#A08058', woody)] },
+    });
+    wood.push({
+      d: line(Array.from({ length: 21 }, (_, i) => at(c, i / 20))),
+      stroke: { from: c[0], to: c[2], colors: ['rgba(255,200,190,0.1)', 'rgba(255,205,195,0.75)'] },
+      width: 0.9,
+      glow: { color: 'rgba(255,190,180,0.6)', blur: 2.5 },
+    });
     const byWidth = new Map<number, string>();
     for (const b of g.segs) {
       const w = Math.round(b.w0 * 2) / 2;
@@ -294,18 +412,23 @@ function blossoms(list: Blossom[], elements: TreeElement[], woody: number, front
     }
     // Blossoms hang at their fixed anchors, never under a pill.
     mine.forEach((b, j) => {
-      const an = anchors[j] ?? { x: c[2][0], y: c[2][1], ang: -1.57, share: 1 };
+      const an = anchors[j] ?? { x: c[2][0], y: c[2][1], ang: -1.57, share: 1, node: g.limb.node ?? -1 };
       const s = b.large ? 1.3 : 1;
       const x = an.x;
       const y = an.y + 2;
       flowers.push({ d: circlePath(x, y, 12 * s), fill: { center: [x, y], radius: 12 * s, colors: ['rgba(255,217,201,0.5)', 'rgba(255,217,201,0)'] } });
-      flowers.push({ d: petalsPath(x, y, s), fill: { center: [x, y], radius: 11 * s, colors: ['#FFE9DF', '#E9A48F'] }, glow: { color: 'rgba(247,190,170,0.8)', blur: 5 } });
+      flowers.push({
+        d: petalsPath(x, y, s),
+        fill: { center: [x, y], radius: 11 * s, colors: ['#FFE9DF', '#E9A48F'] },
+        glow: { color: 'rgba(247,190,170,0.8)', blur: 5 },
+      });
       flowers.push({ d: circlePath(x, y, 2.4 * s), fill: '#F2C66B' });
-      elements.push({ id: b.id, kind: 'blossom', x, y, size: s });
+      elements.push({ id: b.id, kind: 'blossom', x, y, size: s, look: { x, y, size: s, ang: an.ang, node: an.node } });
       HANG.set(b.id, { x: an.x - Math.cos(an.ang) * 7, y: an.y - Math.sin(an.ang) * 7 });
+      HANG_NODE.set(b.id, an.node);
     });
   });
-  return { wood, flowers };
+  return { wood, flowers, reveal };
 }
 
 /** A warm light inside the crown, growing with the tree. */
@@ -313,11 +436,14 @@ function innerLight(g: number, total: number): Shape[] {
   if (total < 40) return [];
   const R = 50 + 70 * g;
   return [
-    { d: circlePath(205, 180, R), fill: { center: [205, 180], radius: R, colors: [`rgba(255,226,160,${(0.08 + 0.22 * g).toFixed(3)})`, 'rgba(255,226,160,0.05)', 'rgba(255,226,160,0)'] } },
+    {
+      d: circlePath(205, 180, R),
+      fill: { center: [205, 180], radius: R, colors: [`rgba(255,226,160,${(0.08 + 0.22 * g).toFixed(3)})`, 'rgba(255,226,160,0.05)', 'rgba(255,226,160,0)'] },
+    },
   ];
 }
 
-/** Soft motes of light around the crown (still in the picture; the ambient layer makes a few drift). */
+/** Soft motes of light around the crown, in the air (the still air layer; the ambient layer makes a few drift). */
 function motes(g: number, total: number): Shape[] {
   const out: Shape[] = [];
   const r = randomFor('motes');
@@ -348,23 +474,58 @@ function dewAndLights(input: TreeInput, grownOf: Record<Prayer, Grown>, elements
     const p = low[Math.floor(randomFor(`dew:${date}`)() * low.length)];
     const x = p.x;
     const y = p.y + 6;
-    elements.push({ id: `dew:${date}`, kind: 'dew', x, y, size: 5 });
-    out.push({ d: `M${f1(x)} ${f1(y - 5)} C${f1(x + 3.4)} ${f1(y - 1)} ${f1(x + 3.8)} ${f1(y + 2)} ${f1(x)} ${f1(y + 3.6)} C${f1(x - 3.8)} ${f1(y + 2)} ${f1(x - 3.4)} ${f1(y - 1)} ${f1(x)} ${f1(y - 5)} Z`, fill: { center: [x - 1, y - 1], radius: 5, colors: ['#FFFFFF', '#BFEFFF', 'rgba(111,195,214,0.75)'] }, glow: { color: 'rgba(191,239,255,0.8)', blur: 3 } });
+    elements.push({ id: `dew:${date}`, kind: 'dew', x, y, size: 5, look: { x, y, size: 5, ang: 0, node: p.node } });
+    out.push({
+      d: `M${f1(x)} ${f1(y - 5)} C${f1(x + 3.4)} ${f1(y - 1)} ${f1(x + 3.8)} ${f1(y + 2)} ${f1(x)} ${f1(y + 3.6)} C${f1(x - 3.8)} ${f1(y + 2)} ${f1(x - 3.4)} ${f1(y - 1)} ${f1(x)} ${f1(y - 5)} Z`,
+      fill: { center: [x - 1, y - 1], radius: 5, colors: ['#FFFFFF', '#BFEFFF', 'rgba(111,195,214,0.75)'] },
+      glow: { color: 'rgba(191,239,255,0.8)', blur: 3 },
+    });
     out.push({ d: circlePath(x - 1, y, 0.9), fill: '#FFFFFF' });
   });
   input.fireflies.slice(-7).forEach((date) => {
     if (!high.length) return;
     const p = high[Math.floor(randomFor(`firefly:${date}`)() * high.length)];
-    elements.push({ id: `firefly:${date}`, kind: 'firefly', x: p.x, y: p.y, size: 6 });
-    out.push({ d: circlePath(p.x, p.y, 10), fill: { center: [p.x, p.y], radius: 10, colors: ['rgba(255,231,168,0.8)', 'rgba(255,231,168,0.25)', 'rgba(255,231,168,0)'] } });
+    elements.push({ id: `firefly:${date}`, kind: 'firefly', x: p.x, y: p.y, size: 6, look: { x: p.x, y: p.y, size: 6, ang: 0, node: p.node } });
+    out.push({
+      d: circlePath(p.x, p.y, 10),
+      fill: { center: [p.x, p.y], radius: 10, colors: ['rgba(255,231,168,0.8)', 'rgba(255,231,168,0.25)', 'rgba(255,231,168,0)'] },
+    });
     out.push({ d: circlePath(p.x, p.y, 2.6), fill: '#FFF8DC', glow: { color: 'rgba(255,231,168,1)', blur: 5 } });
   });
   return out;
 }
 
+/** Alpha of a colour string (1 when it has none). */
+const alphaOf = (c: string) => {
+  const m = /^rgba\([^)]*,\s*([\d.]+)\s*\)$/i.exec(c.trim());
+  return m ? parseFloat(m[1]) : 1;
+};
+
+/**
+ * Light mode (owner: «the tree light is hard to see on the light mode»): the pale lights painted for the night sky
+ * vanish on the dawn paper, so they turn deep amber / teal (`toLamp`). Only lights change: every glow, see-through
+ * colours (the lit veins, the light dots, the motes, the lanterns) and the solid core of a glowing shape. Solid wood,
+ * leaves, fruit and flowers keep their colours; wide soft fills (the crown's inner light) and thin glowless strokes
+ * (leaf veins) are kept too.
+ */
+export function forDawn(shapes: Shape[]): Shape[] {
+  return shapes.map((s) => {
+    const thin = !s.glow && s.stroke !== undefined && (s.width ?? 1) < 0.8;
+    if (thin) return s;
+    const paint = (p: Paint | undefined): Paint | undefined => {
+      if (p === undefined) return p;
+      if (typeof p === 'string') return s.glow || alphaOf(p) < 1 ? toLamp(p) : p;
+      if ('radius' in p && p.radius > 28) return p;
+      return { ...p, colors: p.colors.map((c) => (alphaOf(c) < 1 ? toLamp(c) : c)) };
+    };
+    return { ...s, fill: paint(s.fill), stroke: paint(s.stroke), glow: s.glow ? { ...s.glow, color: toLamp(s.glow.color, 0.6) } : undefined };
+  });
+}
+
 const GROUND = buildGround();
 const GROUND_LIGHT = buildGround(true);
 const ROOTS = buildRoots();
+const ROOTS_DAWN = forDawn(ROOTS);
 
 /** `mirror`: the renderer flips the picture for LTR (kept for shapes that are not symmetric). */
 export function buildTree(input: TreeInput, mirror = false): TreeModel {
@@ -376,6 +537,7 @@ export function buildTree(input: TreeInput, mirror = false): TreeModel {
   const { g, scale, woody, wide } = growthOf(total);
 
   const crown = batch();
+  const lights = batch(); // Qiyam star leaves and crown sparkles: lights in the air, they stay still while the tree sways
   const backLeaves = batch();
   const front: Shape[] = [];
   const limbShapes: Shape[] = [];
@@ -411,10 +573,16 @@ export function buildTree(input: TreeInput, mirror = false): TreeModel {
 
     // One element per deed, at a stable place (never moves as the tree grows). Made-up leaves are drawn gold-veined.
     const settled = mine.filter((l): l is Leaf => !l.today && (l.kind === 'leaf' || l.kind === 'golden'));
+    const limbEnd = grownOf[p].limb.node ?? -1;
+    // A plain settled leaf is not drawn on its own: the motion grows it as one of the crown leaves (see below).
+    const plain: { el: TreeElement; slot: number }[] = [];
     settled.forEach((leaf) => {
       const at_ = restingPlace(leaf, leaf.slot, count[p]);
       const size = at_.size * small;
-      elements.push({ id: leaf.id, kind: leaf.kind, x: at_.x, y: at_.y, size });
+      const el: TreeElement = { id: leaf.id, kind: leaf.kind, x: at_.x, y: at_.y, size };
+      elements.push(el);
+      if (leaf.kind === 'golden') el.look = { x: at_.x, y: at_.y, size, ang: at_.ang, node: limbEnd, color: '#8FD3AE', vein: true, limbU: at_.u };
+      else plain.push({ el, slot: leaf.slot });
       if (leaf.kind === 'golden') {
         crown.add('golden', leafPath(at_.x, at_.y, size, at_.ang), { fill: '#8FD3AE' });
         crown.add('vein', veinPath(at_.x, at_.y, size, at_.ang), { stroke: '#E2BD6B', width: 1.1 });
@@ -435,8 +603,11 @@ export function buildTree(input: TreeInput, mirror = false): TreeModel {
     const r = randomFor(`leaves:${p}`);
     const n = count[p];
     const drawn = Math.min(MAX_LEAVES, Math.min(n, DIRECT) + Math.floor(Math.max(0, n - DIRECT) / CLUSTER) * CLUSTER_LEAVES);
+    const painted: Look[] = [];
+    // Leaves nothing else in the crown covers much: front leaves (not in the shade behind the wood), with their layer.
+    const onTop: { look: Look; key: string; i: number }[] = [];
     for (let i = 0; i < drawn; i++) {
-      const sp = pool.length ? pool[Math.floor(r() * pool.length)] : { ...limbAt, tip: true };
+      const sp = pool.length ? pool[Math.floor(r() * pool.length)] : { ...limbAt, tip: true, node: limbEnd };
       const oa = r() * 6.283;
       const od = r() * 6;
       const pt = { x: sp.x + Math.cos(oa) * od, y: sp.y + Math.sin(oa) * od * 0.8, ang: sp.ang };
@@ -447,6 +618,8 @@ export function buildTree(input: TreeInput, mirror = false): TreeModel {
       if (!awake) {
         const color = greens[Math.floor(pick * greens.length)];
         crown.add(`l${color}`, leafPath(pt.x, pt.y, size, ang), { fill: color });
+        painted.push({ x: pt.x, y: pt.y, size, ang, color, node: sp.node });
+        onTop.push({ look: painted[painted.length - 1], key: `l${color}`, i });
         continue;
       }
       // Depth: about half the leaves sit behind the limbs, in shade; the rest in front, lit from above.
@@ -456,8 +629,25 @@ export function buildTree(input: TreeInput, mirror = false): TreeModel {
       const color = LIT_GREENS[idx];
       const layer = behind ? backLeaves : crown;
       layer.add(`l${color}`, leafPath(pt.x, pt.y, size, ang), { fill: color });
-      if (!behind) layer.add(light > 0.72 ? 'lvl' : 'lv', veinPath(pt.x, pt.y, size, ang), light > 0.72 ? { stroke: 'rgba(225,255,225,0.38)', width: 0.7 } : { stroke: 'rgba(160,220,190,0.14)', width: 0.6 });
+      painted.push({ x: pt.x, y: pt.y, size, ang, color, node: sp.node });
+      if (!behind) onTop.push({ look: painted[painted.length - 1], key: `l${color}`, i });
+      if (!behind) {
+        const line = light > 0.72 ? { color: 'rgba(225,255,225,0.38)', width: 0.7 } : { color: 'rgba(160,220,190,0.14)', width: 0.6 };
+        layer.add(light > 0.72 ? 'lvl' : 'lv', veinPath(pt.x, pt.y, size, ang), { stroke: line.color, width: line.width });
+        painted[painted.length - 1].line = line;
+      }
     }
+
+    // A new leaf grows as one of the painted crown leaves: the newest deeds as the top-most front leaves (one the motion
+    // draws over the picture must not end up hidden behind others when the picture takes over); then crown leaf s;
+    // none drawn yet: at the limb's tip.
+    onTop.sort((a, b) => crown.rank(a.key) - crown.rank(b.key) || a.i - b.i);
+    [...plain]
+      .sort((a, b) => b.slot - a.slot)
+      .forEach(({ el, slot }, j) => {
+        const lk = onTop[onTop.length - 1 - j]?.look ?? painted[Math.min(slot, painted.length - 1)];
+        el.look = lk ?? { x: tips[p].x, y: tips[p].y, size: el.size, ang: tips[p].ang, node: limbEnd, color: '#8FD3AE' };
+      });
 
     // Today's element sits at the tip, in front.
     const tip = tips[p];
@@ -471,7 +661,14 @@ export function buildTree(input: TreeInput, mirror = false): TreeModel {
       const size = 22 * small;
       front.push({ d: leafPath(tip.x, tip.y, size, tip.ang), fill: '#A6F0C6', glow: { color: 'rgba(170,255,200,0.9)', blur: 7 } });
       if (today.kind === 'golden') front.push({ d: veinPath(tip.x, tip.y, size, tip.ang), stroke: '#E2BD6B', width: 1.8 });
-      elements.push({ id: today.id, kind: today.kind === 'golden' ? 'golden' : 'leaf', x: tip.x, y: tip.y, size });
+      elements.push({
+        id: today.id,
+        kind: today.kind === 'golden' ? 'golden' : 'leaf',
+        x: tip.x,
+        y: tip.y,
+        size,
+        look: { x: tip.x, y: tip.y, size, ang: tip.ang, node: limbEnd, color: '#A6F0C6', glow: true, vein: today.kind === 'golden' },
+      });
     } else {
       const bud = input.buds[p];
       if (bud === 'now') {
@@ -503,7 +700,7 @@ export function buildTree(input: TreeInput, mirror = false): TreeModel {
       const x = 205 + (r() * 2 - 1) * 95;
       const y = 150 + (r() * 2 - 1) * 70;
       elements.push({ id: n.id, kind: 'starLeaf', x, y, size: 8 });
-      if (i < 60) crown.add('star', sparklePath(x, y, 5), { fill: '#CFE8FF' });
+      if (i < 60) lights.add('star', sparklePath(x, y, 5), { fill: '#CFE8FF' });
     }
   });
 
@@ -540,10 +737,10 @@ export function buildTree(input: TreeInput, mirror = false): TreeModel {
     crown.add('sap2', leafPath(196, 226, 18, -0.65), { fill: '#6FC095' });
   }
 
-  // Sparkles grow with deeds (still; part 3 animates them).
+  // Sparkles grow with deeds (in the still air layer; part 3 animates them).
   const rs = randomFor('spark');
   for (let i = 0; i < Math.min(24, Math.floor(total / 30)); i++) {
-    crown.add('spark', sparklePath(90 + rs() * 230, 50 + rs() * 230, 1.5 + rs() * 2), { fill: 'rgba(255,236,180,0.6)' });
+    lights.add('spark', sparklePath(90 + rs() * 230, 50 + rs() * 230, 1.5 + rs() * 2), { fill: 'rgba(255,236,180,0.6)' });
   }
 
   // The ripening bud ring on the next limb to wake (D35).
@@ -559,17 +756,48 @@ export function buildTree(input: TreeInput, mirror = false): TreeModel {
   const joint = trunkAndJoint(woody, wide);
   const canopy: Shape[] =
     total > 25
-      ? [{ d: circlePath(205, 170, 70 + 120 * g), fill: { center: [205, 170], radius: 70 + 120 * g, colors: [`rgba(160,240,190,${(0.05 + 0.2 * g).toFixed(3)})`, 'rgba(160,240,190,0)'] } }]
+      ? [
+          {
+            d: circlePath(205, 170, 70 + 120 * g),
+            fill: { center: [205, 170], radius: 70 + 120 * g, colors: [`rgba(160,240,190,${(0.05 + 0.2 * g).toFixed(3)})`, 'rgba(160,240,190,0)'] },
+          },
+        ]
       : [];
   const story = blossoms(input.blossoms, elements, woody, crown, backLeaves);
   const flowers = story.flowers;
-  const ripe = [...petalShapes(input.petals, PRAYERS.flatMap((q) => grownOf[q].tips)), ...fruitShapes(input, elements, branches)];
+  const ripe = [
+    ...petalShapes(
+      input.petals,
+      PRAYERS.flatMap((q) => grownOf[q].tips),
+    ),
+    ...fruitShapes(input, elements, branches),
+  ];
+  const dawn = getScheme() === 'light';
+  const shapes = [
+    ...canopy,
+    ...joint.back,
+    ...joint.trunk,
+    ...joint.front,
+    ...backLeaves.shapes(),
+    ...innerLight(g, total),
+    ...story.wood,
+    ...limbShapes,
+    ...crown.shapes(),
+    ...prayerWood,
+    ...ripe,
+    ...flowers,
+    ...dewAndLights(input, grownOf, elements),
+    ...front,
+  ];
+  const air = [...lights.shapes(), ...motes(g, total)];
   return {
-    shapes: [...canopy, ...joint.back, ...joint.trunk, ...joint.front, ...backLeaves.shapes(), ...innerLight(g, total), ...story.wood, ...limbShapes, ...crown.shapes(), ...prayerWood, ...ripe, ...flowers, ...dewAndLights(input, grownOf, elements), ...motes(g, total), ...front],
-    ground: getScheme() === 'light' ? GROUND_LIGHT : GROUND,
-    roots: ROOTS,
+    shapes: dawn ? forDawn(shapes) : shapes,
+    air: dawn ? forDawn(air) : air,
+    ground: dawn ? GROUND_LIGHT : GROUND,
+    roots: dawn ? ROOTS_DAWN : ROOTS,
     scale,
     groundAlpha: 0.25 + 0.75 * g,
     elements,
+    reveal: { ...Object.fromEntries(PRAYERS.map((q) => [q, grownOf[q].count])), ...story.reveal },
   };
 }

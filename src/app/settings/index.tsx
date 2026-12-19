@@ -1,23 +1,44 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PRAYERS } from '@/features/prayer/types';
+import { showsExcused, type Gender } from '@/features/profile/gender';
 import type { Language } from '@/lib/direction';
 import { localizeDigits } from '@/lib/digits';
 import { useAppStore } from '@/state/appStore';
+import { setExcused } from '@/state/excused';
 import { useHabitStore } from '@/state/habitStore';
 import { getMute } from '@/features/mute/plan';
+import { getDailyHadith } from '@/features/hadith/dailySettings';
+import { formatHM } from '@/notifications/cards';
 import { getSetting } from '@/db/settingsRepo';
 import { getTravel } from '@/features/location/travel';
 import { usePrayerStore } from '@/state/prayerStore';
 import { AppText } from '@/ui/components/AppText';
-import { BeadsIcon, BellIcon, BoxIcon, ForwardIcon, GlobeIcon, LeafIcon, MoonIcon, PinIcon, PlaneIcon, SlidersIcon, SpeakerIcon } from '@/ui/components/Icons';
+import {
+  BeadsIcon,
+  BellIcon,
+  BoxIcon,
+  ForwardIcon,
+  GlobeIcon,
+  HadithIcon,
+  LeafIcon,
+  ManIcon,
+  MoonIcon,
+  PinIcon,
+  PlaneIcon,
+  SlidersIcon,
+  SpeakerIcon,
+  WomanIcon,
+} from '@/ui/components/Icons';
 import { TreeEmblem, type LeafState } from '@/ui/components/TreeEmblem';
+import { DailyHadithSheet } from '@/ui/components/DailyHadithSheet';
 import { ScreenBackground } from '@/ui/components/ScreenBackground';
 import { ScreenHeader, SectionLabel, SettingsCard, SettingsRow } from '@/ui/components/SettingsList';
-import { colors, fonts, makeStyles, type } from '@/ui/theme';
+import { colors, fonts, lc, makeStyles, type } from '@/ui/theme';
 
 /** Settings (design §٤٦): «خطتي» as a card with the tree emblem, then four named groups, each row with its icon and value. */
 export default function SettingsScreen() {
@@ -26,6 +47,8 @@ export default function SettingsScreen() {
   const language = useAppStore((s) => s.language);
   const digits = useAppStore((s) => s.digits);
   const setLanguage = useAppStore((s) => s.setLanguage);
+  const gender = useAppStore((s) => s.gender);
+  const setGender = useAppStore((s) => s.setGender);
   const place = usePrayerStore((s) => s.place);
   const awake = useHabitStore((s) => s.awake);
   const followed = PRAYERS.filter((p) => awake.includes(p));
@@ -34,31 +57,47 @@ export default function SettingsScreen() {
 
   const travel = getTravel();
   const mute = getMute();
+  const [daily, setDaily] = useState(getDailyHadith);
+  const [dailyOpen, setDailyOpen] = useState(false);
   const backupAt = getSetting<number | null>('backupLast', null);
   const options: { key: Language; label: string }[] = [
     { key: 'ar', label: t('settings.languageAr') },
     { key: 'en', label: t('settings.languageEn') },
   ];
 
-  const segment = (
-    <View accessibilityRole="radiogroup" style={styles.segment}>
-      {options.map((o) => {
-        const on = o.key === language;
-        return (
-          <Pressable
-            key={o.key}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
-            hitSlop={{ top: 8, bottom: 8 }}
-            onPress={() => !on && void setLanguage(o.key)}
-            style={[styles.segBtn, on && styles.segOn]}
-          >
-            <AppText style={[styles.segText, on && styles.segTextOn]}>{o.label}</AppText>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+  // A two-choice switch (language, «أنا»): the chosen side is lit.
+  function seg<K extends string>(opts: { key: K; label: string }[], value: K | null, onPick: (k: K) => void) {
+    return (
+      <View accessibilityRole="radiogroup" style={styles.segment}>
+        {opts.map((o) => {
+          const on = o.key === value;
+          return (
+            <Pressable
+              key={o.key}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              hitSlop={{ top: 8, bottom: 8 }}
+              onPress={() => !on && onPick(o.key)}
+              style={[styles.segBtn, on && styles.segOn]}
+            >
+              <AppText style={[styles.segText, on && styles.segTextOn]}>{o.label}</AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
+  const segment = seg(options, language, (k) => void setLanguage(k));
+  // «أنا» (D169): only women see «أيام العذر»; switching away from «امرأة» also ends open excused days.
+  const pickGender = (g: Gender) => {
+    setGender(g);
+    if (!showsExcused(g) && useHabitStore.getState().paused) setExcused(false);
+  };
+  const genderOptions: { key: Gender; label: string }[] = [
+    { key: 'male', label: t('settings.genderMan') },
+    { key: 'female', label: t('settings.genderWoman') },
+  ];
+  const genderSegment = seg(genderOptions, gender, pickGender);
 
   const icon = (Icon: (p: { size?: number; color: string }) => React.JSX.Element) => <Icon size={17} color={colors.gold} />;
 
@@ -75,7 +114,7 @@ export default function SettingsScreen() {
               <View style={styles.chips}>
                 {followed.map((p) => (
                   <View key={p} style={styles.chip}>
-                    <LeafIcon size={11} color="#8FD3AE" />
+                    <LeafIcon size={11} color={lc('#8FD3AE')} />
                     <AppText style={styles.chipText}>{t(`prayers.${p}`)}</AppText>
                   </View>
                 ))}
@@ -86,27 +125,76 @@ export default function SettingsScreen() {
 
           <SectionLabel>{t('settings.groupPlace')}</SectionLabel>
           <SettingsCard>
-            <SettingsRow minHeight={50} icon={icon(PinIcon)} label={t('settings.city')} value={place?.name || undefined} chevron onPress={() => router.push('/city')} />
-            <SettingsRow minHeight={50} icon={icon(PlaneIcon)} label={t('travel.title')} value={travel.on ? t('settings.on') : t('settings.off')} chevron last onPress={() => router.push('/settings/travel')} />
+            <SettingsRow
+              minHeight={50}
+              icon={icon(PinIcon)}
+              label={t('settings.city')}
+              value={place?.name || undefined}
+              chevron
+              onPress={() => router.push('/city')}
+            />
+            <SettingsRow
+              minHeight={50}
+              icon={icon(PlaneIcon)}
+              label={t('travel.title')}
+              value={travel.on ? t('settings.on') : t('settings.off')}
+              chevron
+              last
+              onPress={() => router.push('/settings/travel')}
+            />
           </SettingsCard>
 
           <SectionLabel>{t('settings.groupSound')}</SectionLabel>
           <SettingsCard>
             <SettingsRow minHeight={50} icon={icon(SpeakerIcon)} label={t('settings.sound')} chevron onPress={() => router.push('/settings/adhan-sound')} />
             <SettingsRow minHeight={50} icon={icon(BellIcon)} label={t('settings.alerts')} chevron onPress={() => router.push('/settings/alerts')} />
-            <SettingsRow minHeight={50} icon={icon(MoonIcon)} label={t('mute.title')} value={mute.on ? t('mute.row', { n: localizeDigits(mute.minutes, digits) }) : t('settings.off')} chevron last onPress={() => router.push('/settings/mute')} />
+            <SettingsRow
+              minHeight={50}
+              icon={icon(MoonIcon)}
+              label={t('mute.title')}
+              value={mute.on ? t('mute.row', { n: localizeDigits(mute.minutes, digits) }) : t('settings.off')}
+              chevron
+              last
+              onPress={() => router.push('/settings/mute')}
+            />
           </SettingsCard>
 
           <SectionLabel>{t('settings.groupDhikr')}</SectionLabel>
           <SettingsCard>
-            <SettingsRow minHeight={50} icon={icon(BeadsIcon)} label={t('azkar.settingsRow')} chevron last onPress={() => router.push('/settings/azkar')} />
+            <SettingsRow minHeight={50} icon={icon(BeadsIcon)} label={t('azkar.settingsRow')} chevron onPress={() => router.push('/settings/azkar')} />
+            {/* «حديث اليوم» over apps (D172, §٥٤): its time, or «متوقف». */}
+            <SettingsRow
+              minHeight={50}
+              icon={icon(HadithIcon)}
+              label={t('dailyHadith.title')}
+              value={daily.on ? formatHM(daily.time, language, digits) : t('dailyHadith.off')}
+              chevron
+              last
+              onPress={() => setDailyOpen(true)}
+            />
           </SettingsCard>
 
           <SectionLabel>{t('settings.groupApp')}</SectionLabel>
           <SettingsCard>
             <SettingsRow minHeight={50} icon={icon(GlobeIcon)} label={t('settings.language')} right={segment} />
-            <SettingsRow minHeight={50} icon={icon(BoxIcon)} label={t('backup.title')} value={backupAt ? undefined : t('settings.backupNever')} chevron onPress={() => router.push('/settings/backup')} />
-            <SettingsRow minHeight={50} icon={icon(SlidersIcon)} label={t('settings.more')} value={t('settings.moreHint')} chevron last onPress={() => router.push('/settings/more')} />
+            <SettingsRow minHeight={50} icon={icon(gender === 'female' ? WomanIcon : ManIcon)} label={t('settings.gender')} right={genderSegment} />
+            <SettingsRow
+              minHeight={50}
+              icon={icon(BoxIcon)}
+              label={t('backup.title')}
+              value={backupAt ? undefined : t('settings.backupNever')}
+              chevron
+              onPress={() => router.push('/settings/backup')}
+            />
+            <SettingsRow
+              minHeight={50}
+              icon={icon(SlidersIcon)}
+              label={t('settings.more')}
+              value={t('settings.moreHint')}
+              chevron
+              last
+              onPress={() => router.push('/settings/more')}
+            />
           </SettingsCard>
 
           <View style={styles.foot}>
@@ -115,6 +203,7 @@ export default function SettingsScreen() {
           </View>
         </ScrollView>
       </SafeAreaView>
+      <DailyHadithSheet visible={dailyOpen} onClose={() => setDailyOpen(false)} onChange={setDaily} />
     </ScreenBackground>
   );
 }
@@ -122,12 +211,30 @@ export default function SettingsScreen() {
 const styles = makeStyles(() =>
   StyleSheet.create({
     safe: { flex: 1, paddingHorizontal: 16, paddingTop: 14, gap: 10 },
-    hero: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(240,207,133,0.35)', backgroundColor: colors.glass },
+    hero: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      padding: 12,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: 'rgba(240,207,133,0.35)',
+      backgroundColor: colors.glass,
+    },
     heroText: { flex: 1 },
     heroTitle: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 26, color: colors.gold },
     heroSub: { fontSize: 12, lineHeight: 18, color: colors.textMuted },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 6 },
-    chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(143,211,174,0.35)', backgroundColor: 'rgba(143,211,174,0.1)' },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      borderRadius: 11,
+      borderWidth: 1,
+      borderColor: 'rgba(143,211,174,0.35)',
+      backgroundColor: 'rgba(143,211,174,0.1)',
+    },
     chipText: { fontSize: 11, lineHeight: 18, color: colors.text },
     scroll: { flexGrow: 1, gap: 6, paddingBottom: 16 },
     segment: {

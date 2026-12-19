@@ -44,3 +44,18 @@ example
 
 # Local-only dev CA for HTTPS behind a corporate proxy (see plugins/withDevTrustedCa.js)
 certs/
+
+# Local build output (Gradle / CMake), including the native module under modules/
+**/android/build/
+**/android/.gradle/
+**/android/.cxx/
+**/android/local.properties
+*.apk
+*.aab
+*.apks
+*.hprof
+**/ios/build/
+**/ios/Pods/
+xcuserdata/
+*.ipa
+*.dSYM.zip

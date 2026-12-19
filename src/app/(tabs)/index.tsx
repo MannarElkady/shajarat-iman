@@ -33,13 +33,17 @@ import type { Prayer } from '@/features/prayer/types';
 import { addDays, localDayKey } from '@/lib/dates';
 import { formatCountdown, localizeDigits } from '@/lib/digits';
 import { useHabitStore } from '@/state/habitStore';
-import { formatClock, formatDayHeader } from '@/lib/format';
+import { formatClock } from '@/lib/format';
 import { useAppStore } from '@/state/appStore';
 import { usePrayerStore } from '@/state/prayerStore';
 import { AppText } from '@/ui/components/AppText';
 import { CheckText } from '@/ui/components/CheckText';
+import { DayPill } from '@/ui/components/DayPill';
 import { GlassIconButton } from '@/ui/components/GlassIconButton';
-import { GearIcon } from '@/ui/components/Icons';
+import { ExcusedIcon, GearIcon } from '@/ui/components/Icons';
+import { EXCUSED_ROSE, ExcusedSheet } from '@/ui/components/ExcusedSheet';
+import { RoseGlow } from '@/ui/components/RoseGlow';
+import { showsExcused } from '@/features/profile/gender';
 import { InvitationFlow } from '@/ui/components/InvitationFlow';
 import { LivingTree } from '@/ui/components/LivingTree';
 import { MemoryCard } from '@/ui/components/MemoryCard';
@@ -121,8 +125,15 @@ export default function TodayScreen() {
   const tabletScale = Math.max(1, Math.min((width * 0.92) / 390, (height - insets.top - insets.bottom) / designH, 2.2));
   const frameW = wide ? 390 : width;
   const digits = useAppStore((s) => s.digits);
+  // «أيام العذر» (D169): a bud icon beside the gear, for women only; it opens its sheet.
+  const excusedShown = showsExcused(useAppStore((s) => s.gender));
+  const [excusedOpen, setExcusedOpen] = useState(false);
   const { days, status, stale, refresh } = usePrayerStore();
   const [now, setNow] = useState(() => Date.now());
+  // The header pill (D173) gets one Date per calendar day, so the per-second clock does not redraw it.
+  const dayStamp = new Date(now).toDateString();
+  const headerDate = useMemo(() => new Date(dayStamp), [dayStamp]);
+  const openCalendar = useCallback(() => router.push('/calendar'), [router]);
   // The story blossoms on the tree; re-read when coming back from the reader.
   const [blossoms, setBlossoms] = useState(blossomRows);
   // Fruit (milestones) and petal days, re-read with the blossoms.
@@ -167,6 +178,14 @@ export default function TodayScreen() {
   // Friday (D92, D94): the Dhuhr pill is «الجمعة» at the mosque time until Jumu'ah is over unanswered.
   const [jumuahTime, setJumuahTime] = useState(getJumuahTime);
   useFocusEffect(useCallback(() => setJumuahTime(getJumuahTime()), []));
+  // The rose halo breathes only while Today is in front.
+  const [inFront, setInFront] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setInFront(true);
+      return () => setInFront(false);
+    }, []),
+  );
   const friday = day && isFriday(day.date) ? { at: jumuahAt(day, jumuahTime), ends: jumuahEnds(day, jumuahTime) } : null;
 
   // Today's records (F03): the pill states, the target and the 5-of-7 lines.
@@ -481,9 +500,11 @@ export default function TodayScreen() {
               {status === 'ready' && paused ? <AppText style={styles.weekLine}>{t('today.paused')}</AppText> : null}
               {status === 'ready' && !paused && awake.length ? (
                 <View style={styles.target}>
-                  <CheckText style={styles.targetLine} color={colors.text} size={15}>
-                    {leftLine}
-                  </CheckText>
+                  <View style={styles.plate}>
+                    <CheckText style={styles.targetLine} color={colors.text} size={15}>
+                      {leftLine}
+                    </CheckText>
+                  </View>
                   {ram.phase === 'ramadan' && ram.lastTen && isOddNight(nightNo) ? (
                     <AppText style={styles.weekLine}>{t('ramadan.qadr', { n: localizeDigits(nightNo, digits) })}</AppText>
                   ) : null}
@@ -501,7 +522,12 @@ export default function TodayScreen() {
                   <AppText style={styles.qadaTitle}>{t('today.qadaRecord')}</AppText>
                   <AppText style={styles.qadaSub}>{qadaCardSub()}</AppText>
                 </View>
-                <Pressable accessibilityRole="button" accessibilityLabel={t('today.qadaRecord')} onPress={() => setMakeUp({ hot: nextQada.id, gate: false })} style={styles.qadaBtnWrap}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('today.qadaRecord')}
+                  onPress={() => setMakeUp({ hot: nextQada.id, gate: false })}
+                  style={styles.qadaBtnWrap}
+                >
                   <LinearGradient colors={[colors.goldLight, colors.goldDeep]} style={styles.qadaBtn}>
                     <AppText style={styles.qadaBtnText}>{t('today.qadaRecordBtn')}</AppText>
                   </LinearGradient>
@@ -614,13 +640,21 @@ export default function TodayScreen() {
 
       {ram.phase === 'ramadan' ? <RamadanSky width={width} top={insets.top - 6} /> : null}
       <View style={[styles.header, { paddingTop: insets.top + 18 }]} pointerEvents="box-none">
-        <AppText style={styles.date} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.3}>
-          {formatDayHeader(new Date(now), day?.hijri, t, digits)}
-        </AppText>
+        <DayPill date={headerDate} hijri={day?.hijri} t={t} digits={digits} onPress={openCalendar} />
+        {excusedShown ? (
+          <View style={styles.excused}>
+            {paused ? <RoseGlow size={120} active={inFront} /> : null}
+            <GlassIconButton label={t('excused.title')} onPress={() => setExcusedOpen(true)} style={paused ? styles.excusedOn : null}>
+              <ExcusedIcon color={paused ? lc(EXCUSED_ROSE) : lc('#DCE3DE')} />
+              {paused ? <View style={styles.excusedDot} /> : null}
+            </GlassIconButton>
+          </View>
+        ) : null}
         <GlassIconButton label={t('common.settings')} onPress={() => router.push('/settings')}>
           <GearIcon color={lc('#DCE3DE')} />
         </GlassIconButton>
       </View>
+      {excusedShown ? <ExcusedSheet visible={excusedOpen} onClose={() => setExcusedOpen(false)} /> : null}
       <TodayChips top={insets.top + 18 + 52} />
       {week ? (
         <WeeklySheet
@@ -745,15 +779,10 @@ const styles = makeStyles(() =>
       alignItems: 'center',
       justifyContent: 'space-between',
     },
-    // The date shrinks first; the gear keeps its 48 dp box even at the largest system font.
-    date: {
-      flex: 1,
-      marginEnd: 12,
-      ...type.small,
-      color: colors.textSubtle,
-      textShadowColor: 'rgba(0,0,0,0.6)',
-      textShadowRadius: 8,
-    },
+    excused: { marginEnd: 10 },
+    // On: the rose rim and a small dot (design §٥١); the breathing halo behind it is `RoseGlow` (§٥٧, both platforms).
+    excusedOn: { borderColor: 'rgba(244,182,168,0.75)', backgroundColor: 'rgba(70,40,38,0.75)' },
+    excusedDot: { position: 'absolute', top: 3, end: 3, width: 9, height: 9, borderRadius: 4.5, backgroundColor: EXCUSED_ROSE },
     below: { position: 'absolute', start: 22, end: 22, gap: 10 },
     status: { minHeight: 50, alignItems: 'center' },
     statusText: { ...type.small, color: colors.textMuted },
@@ -785,7 +814,9 @@ const styles = makeStyles(() =>
       lineHeight: 22,
       color: colors.textStrong,
     },
-    target: { alignItems: 'center' },
+    target: { alignItems: 'center', gap: 6 },
+    // The line sits on the roots, so it rests on a soft plate (dark glass at night, dawn paper in light: only the colours differ).
+    plate: { paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(10,20,16,0.78)' },
     targetLine: {
       fontFamily: fonts.semibold,
       fontSize: 17,
@@ -801,6 +832,11 @@ const styles = makeStyles(() =>
       color: colors.textMuted,
       textShadowColor: 'rgba(0,0,0,0.85)',
       textShadowRadius: 10,
+      overflow: 'hidden',
+      alignSelf: 'center',
+      paddingHorizontal: 14,
+      borderRadius: 11,
+      backgroundColor: 'rgba(10,20,16,0.78)',
     },
     qadaCard: {
       minHeight: 60,

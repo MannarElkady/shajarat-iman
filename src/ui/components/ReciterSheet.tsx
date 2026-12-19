@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { playAyah, stopAyah, useRecitation, verseKey } from '@/features/quran/recitation';
@@ -107,6 +107,7 @@ export function ReciterChip({
   loading,
   playing,
   onStop,
+  style,
 }: {
   onPress: () => void;
   name: string;
@@ -115,6 +116,8 @@ export function ReciterChip({
   /** An ayah is playing: sound bars and «■» (a tap stops it). */
   playing?: boolean;
   onStop?: () => void;
+  /** Extra style after the chip's own (the ayah sheet makes it as tall as «استمع», §٥٦ب). */
+  style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useTranslation();
   if (loading || playing) {
@@ -125,7 +128,7 @@ export function ReciterChip({
         accessibilityLabel={loading ?? t('recite.stop')}
         disabled={!!loading}
         onPress={onStop}
-        style={styles.chip}
+        style={[styles.chip, style]}
         hitSlop={6}
       >
         {loading ? <LoadingRing size={13} /> : <SoundBars height={11} />}
@@ -136,7 +139,7 @@ export function ReciterChip({
     );
   }
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={t('recite.chipA11y', { name })} onPress={onPress} style={styles.chip} hitSlop={6}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('recite.chipA11y', { name })} onPress={onPress} style={[styles.chip, style]} hitSlop={6}>
       <SpeakerIcon color={colors.gold} />
       <AppText numberOfLines={1} style={styles.chipText}>
         {name}

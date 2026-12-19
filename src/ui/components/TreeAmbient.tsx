@@ -8,6 +8,8 @@ import { StyleSheet } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
+import { lamp } from '@/ui/theme';
+
 const SWAY_DEG = 0.7;
 /** [x, y, drift, ms] in tree-space fractions of the crown; fixed, so the motes are always the same few. */
 const MOTES: [number, number, number, number][] = [
@@ -49,12 +51,15 @@ function Mote({ cx, cy, r, m }: { cx: number; cy: number; r: number; m: [number,
     v.value = withDelay(m[3] % 1700, withRepeat(withTiming(1, { duration: m[3], easing: Easing.inOut(Easing.sin) }), -1, true));
     return () => cancelAnimation(v);
   }, [v, m]);
-  const style = useAnimatedStyle(() => ({ opacity: 0.15 + 0.75 * v.value, transform: [{ translateY: -m[2] * v.value }, { translateX: 6 * Math.sin(v.value * 3) }] }));
+  const style = useAnimatedStyle(() => ({
+    opacity: 0.15 + 0.75 * v.value,
+    transform: [{ translateY: -m[2] * v.value }, { translateX: 6 * Math.sin(v.value * 3) }],
+  }));
   return (
     <Animated.View pointerEvents="none" style={[styles.mote, { left: cx + m[0] * r - 7, top: cy + m[1] * r - 7 }, style]}>
       <Svg width={14} height={14} viewBox="-7 -7 14 14">
-        <Circle r={6} fill="rgba(255,231,168,0.35)" />
-        <Circle r={2} fill="#FFF3C4" />
+        <Circle r={6} fill={lamp('rgba(255,231,168,0.35)')} />
+        <Circle r={2} fill={lamp('rgba(255,243,196,0.95)')} />
       </Svg>
     </Animated.View>
   );
@@ -74,8 +79,8 @@ export const Lights = memo(function Lights({ cx, cy, r }: { cx: number; cy: numb
         <Svg width={r * 2} height={r * 2} viewBox="-50 -50 100 100">
           <Defs>
             <RadialGradient id="taGlow" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#FFE2A0" stopOpacity={0.5} />
-              <Stop offset="1" stopColor="#FFE2A0" stopOpacity={0} />
+              <Stop offset="0" stopColor={lamp('rgba(255,226,160,0.99)')} stopOpacity={0.5} />
+              <Stop offset="1" stopColor={lamp('rgba(255,226,160,0.99)')} stopOpacity={0} />
             </RadialGradient>
           </Defs>
           <Circle r={50} fill="url(#taGlow)" />

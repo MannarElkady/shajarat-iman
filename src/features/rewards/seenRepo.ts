@@ -11,6 +11,7 @@ export function markGrowthSeen(ids: string[], now = Date.now()) {
   for (const id of ids) db.insert(growthSeen).values({ elementId: id, seenAt: now }).onConflictDoNothing().run();
 }
 
-export type Shown = { uri: string; scale: number };
+/** `reveal`: how many skeleton nodes each branch showed on that picture (the replay draws only wood grown since). */
+export type Shown = { uri: string; scale: number; reveal?: Record<string, number> };
 export const getShown = () => getSetting<Shown | null>('treeShown', null);
 export const setShown = (shown: Shown) => setSetting('treeShown', shown);

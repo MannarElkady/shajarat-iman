@@ -27,7 +27,7 @@
     "weekCount": "{{prayer}} {{n}} of 7 days",
     "qadaCard": "{{prayer}}: you can still make it up",
     "qadaDone": "I made it up",
-    "paused": "A break · no reminders, no make-ups",
+    "paused": "Excused days · no reminders, no make-ups",
     "qadaRecord": "Record make-up",
     "qadaRecordBtn": "Record",
     "qadaPending_one": "1 prayer not logged",
@@ -83,7 +83,10 @@
     "groupPlace": "Prayer and place",
     "groupSound": "Sound and reminders",
     "groupDhikr": "Dhikr",
-    "groupApp": "The app"
+    "groupApp": "The app",
+    "gender": "I am",
+    "genderMan": "A man",
+    "genderWoman": "A woman"
   },
   "quran": {
     "ayat_zero": "no ayat",
@@ -146,6 +149,11 @@
     "tagline": "Small and steady, growing every day",
     "chooseLanguage": "اختر لغتك · Choose your language",
     "stepOf": "Step {{n}} of {{total}}",
+    "genderTitle": "Who are you?",
+    "genderSub": "One question, to show what fits you",
+    "genderMan": "Man",
+    "genderWoman": "Woman",
+    "genderNote": "We ask only to show what fits you, such as excused days. It stays on your phone.",
     "later": "Later",
     "skip": "Skip",
     "next": "Next",
@@ -406,7 +414,7 @@
   "myPlan": {
     "title": "My plan",
     "sleeping": "Sleeping branches: {{list}} · they wake when your tree invites you",
-    "pause": "A break",
+    "pause": "Excused days",
     "pauseHint": "No reminders and no make-ups during it",
     "sunnah": "Your sunnah: {{list}}"
   },
@@ -939,14 +947,27 @@
     "previewFollow": "follow-up {{time}}",
     "minUnit": "min"
   },
+  "excused": {
+    "title": "Excused days",
+    "onSub": "On · private to you",
+    "offSub": "Off · private to you",
+    "while": "While on:",
+    "l1": "No prayer reminders, no cards over other apps",
+    "l2": "No make-ups for these days",
+    "l3": "Azkar and tasbeeh pause too",
+    "l4": "Your tree never wilts, and each day counts as met",
+    "l5": "In Ramadan: we remind you afterwards of the days you didn't fast",
+    "l6": "A quiet daily question: \"Are they over?\"",
+    "l7": "Private: never shown on the tree"
+  },
   "pauseAsk": {
-    "channel": "Pause question",
-    "title": "Is your pause over?",
+    "channel": "Excused days question",
+    "title": "Are your excused days over?",
     "body": "If so, the prayer cards come back from now on.",
     "yes": "Yes, bring reminders back",
     "no": "Not yet",
     "time": "Daily question time",
-    "history": "Your pauses (private): {{list}}",
+    "history": "Your excused days (private): {{list}}",
     "open": "open"
   },
   "hadith": {
@@ -1035,7 +1056,7 @@
     "notifBody": "Tap to read them",
     "channel": "Azkar",
     "reviewNote": "Texts come from authentic hadith with their sources and are checked by a qualified reviewer before release.",
-    "pauseNote": "During a pause, azkar and tasbeeh do not arrive.",
+    "pauseNote": "During excused days, azkar and tasbeeh do not arrive.",
     "empty": "No azkar",
     "every_5": "5 min",
     "every_10": "10 min",
@@ -1227,5 +1248,39 @@
     "notAllowed": "Live notifications are not allowed for this app, so the next prayer won't show on the always-on display.",
     "open": "Open Live notification settings",
     "samsung": "On Samsung: Settings → Notifications → Live notifications, allow this app so it shows in the Now Bar. On some One UI 8 builds: Developer options → \"Live notifications for all apps\"."
+  },
+  "excusedCard": {
+    "eyebrow": "Excused days",
+    "title": "Are your excused days over?",
+    "body": "If they are, prayer reminders and cards come back from now. If not, we ask again tomorrow at the same time.",
+    "yes": "Yes, they’re over",
+    "no": "Not yet",
+    "note": "Silent · once a day"
+  },
+  "dailyHadith": {
+    "title": "Today’s hadith",
+    "channel": "Today’s hadith",
+    "read": "Explanation",
+    "readFull": "Read in full",
+    "ok": "OK",
+    "note": "Silent · no effect on your tree",
+    "sub": "An agreed-upon hadith every day, over other apps",
+    "time": "Time",
+    "l1": "Doesn’t change your tree or count toward today’s goal",
+    "l2": "Pauses during excused days",
+    "l3": "The same “Today’s hadith” as in the library and the orchard",
+    "off": "Off",
+    "library": "Library",
+    "duas": "Duas:",
+    "save": "Save the hadith",
+    "saved": "Saved"
+  },
+  "virtue": {
+    "mark": "Virtue",
+    "chip": "Its virtue",
+    "title": "The virtue of Surat {{name}}",
+    "narrator": "Narrator: {{name}}",
+    "openSource": "Source ↗",
+    "openHadith": "Explanation ›"
   }
 }

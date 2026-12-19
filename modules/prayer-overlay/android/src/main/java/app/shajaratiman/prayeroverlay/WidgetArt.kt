@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -267,8 +266,8 @@ object WidgetArt {
   }
 
   /**
-   * «سماء اليوم» (§44): the sky of this hour, a dashed arc across the whole widget with the sun (or the moon) at
-   * `progress` along it, and a green hill at the end side with the small emblem on it. Mockup px × 1.35 = dp.
+   * «سماء اليوم» (§44): the sky of this hour, the sun (or the moon) at `progress` along an unseen arc across the
+   * whole widget (no dashed line, D173), and a green hill at the end side with the small emblem on it. Mockup px × 1.35 = dp.
    */
   fun skyNow(c: Context, wDp: Float, hDp: Float, phase: String, progress: Float, states: List<String>, rtl: Boolean): Bitmap {
     val (b, cv, box) = canvas(c, wDp, hDp, 24f)
@@ -286,15 +285,9 @@ object WidgetArt {
       floatArrayOf(0.08f, 0.22f, 0.2f, 0.7f, 0.29f, 0.12f, 0.72f, 0.18f, 0.8f, 0.66f, 0.9f, 0.3f, 0.44f, 0.84f, 0.6f, 0.08f, 0.55f, 0.4f)
         .toList().chunked(2).forEach { (fx, fy) -> cv.drawCircle(w * fx, h * fy, px(c, 1.1f), p) }
     }
-    // The arc from one corner to the other (the mockup's M20 92 Q150 -20 280 92 on 300×100).
+    // The sun's path from one corner to the other (the mockup's M20 92 Q150 -20 280 92 on 300×100). It is not drawn:
+    // the owner asked for no dashed line on the widget (D173); only the sun or moon shows where the hour is.
     val x0 = w * 20f / 300f; val x2 = w * 280f / 300f; val y0 = h * 0.92f; val x1 = w * 0.5f; val y1 = -h * 0.2f
-    p.style = Paint.Style.STROKE
-    p.strokeWidth = px(c, 1.35f)
-    p.color = 0x73FFFFFF
-    p.pathEffect = DashPathEffect(floatArrayOf(px(c, 4f), px(c, 5.4f)), 0f)
-    cv.drawPath(Path().apply { moveTo(x0, y0); quadTo(x1, y1, x2, y0) }, p)
-    p.pathEffect = null
-    p.style = Paint.Style.FILL
     // The sun rises on the start side and sets on the end side (right to left in Arabic).
     val t = (if (rtl) 1f - progress else progress).coerceIn(0.04f, 0.96f)
     val bx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * x1 + t * t * x2

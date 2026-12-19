@@ -249,3 +249,35 @@ export const BeadsIcon = (p: IconProps) => (
 export const GlobeIcon = (p: IconProps) => <Line {...p} d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" dots={[[12, 12, 9]]} />;
 export const BoxIcon = (p: IconProps) => <Line {...p} d="M4 8h16v12H4zM3 4h18v4H3zM10 12h4" />;
 export const SlidersIcon = (p: IconProps) => <Line {...p} d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" dots={[[15, 6, 2], [9, 12, 2], [17, 18, 2]]} />;
+
+/** «أيام العذر» (D172, §٥٧): a resting lotus, its centre petal between two side petals, over a still line. */
+export function ExcusedIcon({ size = 20, color, strokeWidth = 1.6 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 4.5c2.1 2.2 3.1 4.6 3.1 7.1 0 2.6-1.3 4.6-3.1 5.9-1.8-1.3-3.1-3.3-3.1-5.9 0-2.5 1-4.9 3.1-7.1z" />
+      <Path d="M8.9 9.6C6.2 9.8 4.3 11.6 4 14.3c1.7 2.4 4.7 3.4 8 3.2" />
+      <Path d="M15.1 9.6c2.7.2 4.6 2 4.9 4.7-1.7 2.4-4.7 3.4-8 3.2" />
+      <Path d="M5 20.5h14" />
+    </Svg>
+  );
+}
+
+/** «رجل» (onboarding «من أنت؟», Settings «أنا»): a head and shoulders. */
+export function ManIcon({ size = 20, color, strokeWidth = 1.6 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx={12} cy={7.6} r={3.6} />
+      <Path d="M5 21c0-4.2 3.1-7.2 7-7.2s7 3 7 7.2" />
+    </Svg>
+  );
+}
+
+/** «امرأة»: a face in a head covering. */
+export function WomanIcon({ size = 20, color, strokeWidth = 1.6 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 2.8a5.2 5.2 0 0 0-5.2 5.2v3.4c0 1.7.8 2.9 2 3.5L6 21h12l-2.8-6.1c1.2-.6 2-1.8 2-3.5V8A5.2 5.2 0 0 0 12 2.8z" />
+      <Circle cx={12} cy={9.4} r={2.5} />
+    </Svg>
+  );
+}

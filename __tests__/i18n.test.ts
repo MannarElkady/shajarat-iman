@@ -18,6 +18,15 @@ describe('i18n', () => {
     expect(base(keys(ar))).toEqual(base(keys(en)));
   });
 
+  it('calls the break «أيام العذر» · "Excused days" (D169), and keeps «استراحة العمل»', () => {
+    expect(ar.myPlan.pause).toBe('أيام العذر');
+    expect(en.myPlan.pause).toBe('Excused days');
+    for (const s of [ar.myPlan.pause, ar.today.paused, ar.pauseAsk.title, ar.pauseAsk.channel, ar.pauseAsk.history]) expect(s).not.toMatch(/استراح/);
+    for (const s of [en.today.paused, en.pauseAsk.title, en.pauseAsk.channel, en.pauseAsk.history]) expect(s).not.toMatch(/break|pause/i);
+    expect(ar.excused.title).toBe('أيام العذر');
+    expect(ar.cue.work).toBe('استراحة العمل');
+  });
+
   it('uses Arabic plural forms', async () => {
     const t = await i18n.createInstance().init({
       lng: 'ar',

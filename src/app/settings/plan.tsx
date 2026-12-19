@@ -17,8 +17,10 @@ import { findDay } from '@/features/prayer/times';
 import { localDayKey } from '@/lib/dates';
 import { localizeDigits } from '@/lib/digits';
 import { PRAYERS, type Prayer } from '@/features/prayer/types';
+import { showsExcused } from '@/features/profile/gender';
 import { cueWhen, formatHM } from '@/notifications/cards';
 import { useAppStore } from '@/state/appStore';
+import { setExcused } from '@/state/excused';
 import { useHabitStore } from '@/state/habitStore';
 import { usePrayerStore } from '@/state/prayerStore';
 import { AppText } from '@/ui/components/AppText';
@@ -33,21 +35,22 @@ import { colors, fonts, type, makeStyles, lcs } from '@/ui/theme';
 
 /**
  * Settings (D-Settings). On top «خطتي» (F08, D33): each awake limb's cue + time (tap → D-PlanEdit),
- * the sleeping limbs, the «استراحة» pause and the overlay status. Below: language, city, sound,
+ * the sleeping limbs, «أيام العذر» (women only, D169) and the overlay status. Below: language, city, sound,
  * More. About comes in M7.
  */
 export default function PlanScreen() {
   const { t } = useTranslation();
   const language = useAppStore((s) => s.language);
   const digits = useAppStore((s) => s.digits);
-  const { awake, paused, setPaused, sunnahUnlocked, setNafl } = useHabitStore();
+  const { awake, paused, sunnahUnlocked, setNafl } = useHabitStore();
+  const excusedShown = showsExcused(useAppStore((s) => s.gender));
   const [overlay, setOverlay] = useState(PrayerOverlay.canDrawOverlays());
   const [anchors, setAnchors] = useState<Anchor[]>(() => loadAnchors());
   const [editing, setEditing] = useState<Prayer | null>(null);
   // The mosque's Jumu'ah time (D94), for everyone: Dhuhr may be a sleeping limb.
   const [jumuahTime, setJumuahState] = useState(getJumuahTime);
   const [jumuahOpen, setJumuahOpen] = useState(false);
-  // The daily «هل انتهت استراحتك؟» time and the private list of pauses (D104).
+  // The daily «هل انتهت أيام العذر؟» time and the private list of pauses (D104).
   const [askTime, setAskTime] = useState(() => getSetting<string>(PAUSE_ASK_KEY, DEFAULT_PAUSE_ASK));
   const [askOpen, setAskOpen] = useState(false);
   const prayerDays = usePrayerStore((s) => s.days);
@@ -67,10 +70,7 @@ export default function PlanScreen() {
     if (!a) return t('pill.noPlan');
     return a.time ? `${cueWhen(a.cue, language)} · ${formatHM(a.time, language, digits)}` : cueWhen(a.cue, language);
   };
-  const togglePause = (on: boolean) => {
-    setPaused(on);
-    usePrayerStore.getState().refreshSoon();
-  };
+  const togglePause = (on: boolean) => setExcused(on);
 
   return (
     <ScreenBackground stars={false}>
@@ -134,14 +134,16 @@ export default function PlanScreen() {
                 })}
               </AppText>
             ) : null}
-            <View style={styles.planDivRow}>
-              <View style={styles.planText}>
-                <AppText style={styles.planName}>{t('myPlan.pause')}</AppText>
-                <AppText style={styles.planSub}>{t('myPlan.pauseHint')}</AppText>
+            {excusedShown ? (
+              <View style={styles.planDivRow}>
+                <View style={styles.planText}>
+                  <AppText style={styles.planName}>{t('myPlan.pause')}</AppText>
+                  <AppText style={styles.planSub}>{t('myPlan.pauseHint')}</AppText>
+                </View>
+                <Toggle value={paused} onChange={togglePause} label={t('myPlan.pause')} />
               </View>
-              <Toggle value={paused} onChange={togglePause} label={t('myPlan.pause')} />
-            </View>
-            {paused ? (
+            ) : null}
+            {excusedShown && paused ? (
               <View style={styles.pauseAsk}>
                 <Pressable accessibilityRole="button" onPress={() => setAskOpen(!askOpen)} style={styles.pauseAskRow}>
                   <AppText style={styles.planSub}>{t('pauseAsk.time')}</AppText>
@@ -159,7 +161,7 @@ export default function PlanScreen() {
                 ) : null}
               </View>
             ) : null}
-            {pausePeriods().length ? (
+            {excusedShown && pausePeriods().length ? (
               <AppText style={styles.planSub}>
                 {t('pauseAsk.history', {
                   list: pausePeriods()

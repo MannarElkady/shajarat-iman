@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { getOnbStep, type OnbRoute } from '@/features/onboarding/steps';
 import { colors } from '@/ui/theme';
 
-const ROUTES: OnbRoute[] = ['language', 'intro', 'location', 'plan', 'reminders'];
+const ROUTES: OnbRoute[] = ['language', 'gender', 'intro', 'location', 'plan', 'reminders'];
 
 /**
  * Onboarding resumes at the saved step (choosing Arabic reloads the app for RTL).

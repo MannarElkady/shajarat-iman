@@ -1,17 +1,27 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, touch, makeStyles } from '@/ui/theme';
 
 /** The round frosted-glass button (gear, back) from the mockups: 48×48, gold hairline. */
-export function GlassIconButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+export function GlassIconButton({
+  label,
+  onPress,
+  children,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => [styles.btn, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.btn, style, pressed && styles.pressed]}
     >
       {children}
     </Pressable>

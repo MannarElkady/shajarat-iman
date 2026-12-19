@@ -9,7 +9,7 @@ import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg'
 import { beadsOf } from '@/features/azkar/progress';
 import { localizeDigits, type DigitStyle } from '@/lib/digits';
 import { AppText } from '@/ui/components/AppText';
-import { colors, fonts, lc } from '@/ui/theme';
+import { colors, fonts, lc, makeStyles } from '@/ui/theme';
 
 const W = 96;
 const H = 18;
@@ -42,14 +42,35 @@ export const BeadCounter = memo(function BeadCounter({ n, total, digits }: { n: 
         <Path d={`M${x0} 9 Q${(x0 + x1) / 2} 13 ${x1} 9`} fill="none" stroke={lc('#9B7B4F')} strokeWidth={1.2} />
         {Array.from({ length: beads }, (_, i) => {
           const on = i < done;
-          return <Circle key={i} cx={at(i)} cy={9.5} r={R} fill={on ? 'url(#bcBead)' : lc('#1d3a2e')} stroke={on ? lc('#F0CF85') : 'rgba(240,207,133,0.55)'} strokeWidth={0.9} />;
+          return (
+            <Circle
+              key={i}
+              cx={at(i)}
+              cy={9.5}
+              r={R}
+              fill={on ? 'url(#bcBead)' : lc('#1d3a2e')}
+              stroke={on ? lc('#F0CF85') : lc('rgba(240,207,133,0.55)')}
+              strokeWidth={0.9}
+            />
+          );
         })}
       </Svg>
     </View>
   );
 });
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(240,207,133,0.35)', paddingHorizontal: 8, paddingVertical: 2 },
-  count: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 18, color: colors.gold, minWidth: 30, textAlign: 'center' },
-});
+const styles = makeStyles(() =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: 'rgba(240,207,133,0.35)',
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+    },
+    count: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 18, color: colors.gold, minWidth: 30, textAlign: 'center' },
+  }),
+);

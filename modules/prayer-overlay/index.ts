@@ -8,7 +8,7 @@ export type OverlayEntry = {
   key: string;
   date: string;
   prayer: string;
-  kind: 'adhan' | 'reask' | 'followup' | 'anchor' | 'quran' | 'nafl' | 'azkar' | 'tasbeeh' | 'mute' | 'friday' | 'live';
+  kind: 'adhan' | 'reask' | 'followup' | 'anchor' | 'quran' | 'nafl' | 'azkar' | 'tasbeeh' | 'mute' | 'friday' | 'live' | 'excused' | 'hadith';
   atMs: number;
   windowEndMs: number;
   rtl: boolean;

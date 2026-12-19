@@ -145,6 +145,11 @@ function AppShell() {
     if (kind === 'adhan') router.replace('/');
     if (kind === 'fast') router.push('/calendar' as never);
     if (kind === 'jumuah') router.push({ pathname: '/mushaf/[surah]', params: { surah: '18' } });
+    // «حديث اليوم» on iOS (D172): its page.
+    if (kind === 'hadith') {
+      const url = lastResponse?.notification.request.content.data?.url;
+      if (typeof url === 'string') router.push(url as never);
+    }
     // «هل انتهت استراحتك؟»: «نعم» ends the pause and brings the cards back; a tap opens Settings (D104).
     if (kind === 'pause-ask') {
       if (lastResponse?.actionIdentifier === PAUSE_ASK_END) {

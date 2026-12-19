@@ -1,4 +1,4 @@
-import { toLight } from '@/ui/theme';
+import { toLamp, toLight } from '@/ui/theme';
 
 function lum(hex: string) {
   const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -32,5 +32,30 @@ describe('light twin of the night palette', () => {
   it('keeps alpha and passes unknown strings through', () => {
     expect(toLight('rgba(18,34,28,0.72)')).toMatch(/^rgba\(244,241,232,0\.72\)$/);
     expect(toLight('transparent')).toBe('transparent');
+  });
+});
+
+describe('dawn twin of the tree lights (toLamp)', () => {
+  const rgb = (c: string) => c.match(/[\d.]+/g)!.map(Number);
+  it('a pale gold light turns deep amber, alpha a little stronger', () => {
+    const [r, g, b, a] = rgb(toLamp('rgba(255,214,130,0.6)'));
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
+    expect(b).toBeLessThan(60);
+    expect(a).toBeCloseTo(0.69, 2);
+  });
+  it('a pale mint light turns deep teal', () => {
+    const [r, g, b] = rgb(toLamp('rgba(190,255,220,0.5)'));
+    expect(g).toBeGreaterThan(r + 80);
+    expect(g).toBeGreaterThan(b);
+  });
+  it('a dark contact shadow turns a soft brown', () => {
+    expect(toLamp('rgba(6,8,5,0.6)')).toBe('rgba(120,92,52,0.24)');
+  });
+  it('wood, leaves and flowers are kept; k softens', () => {
+    expect(toLamp('#8A7048')).toBe('#8A7048');
+    expect(toLamp('#5FB08A')).toBe('#5FB08A');
+    expect(toLamp('rgba(247,190,170,0.8)')).toBe('rgba(247,190,170,0.8)');
+    expect(rgb(toLamp('rgba(255,214,130,0.5)', 0.6))[3]).toBeCloseTo(0.3, 2);
   });
 });

@@ -8,6 +8,7 @@ import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { JUZ_STARTS, SURAHS } from '@/features/quran/content';
 import { juzOf, type AyahRef } from '@/features/quran/mushaf';
 import { surahFraction } from '@/features/quran/progress';
+import { hasVirtue } from '@/features/quran/virtues';
 import { ensureIndex, highlight, searchQuran, type AyahHit, type SearchResult } from '@/features/quran/search';
 import { currentKhatma, loadFullPosition, seenKeys } from '@/features/quran/readingRepo';
 import { ramadanState } from '@/features/ramadan/ramadan';
@@ -108,16 +109,20 @@ export default function MushafScreen() {
     return count ? t(`mushaf.stories_${pluralForm(count, language)}`, { n: num(count) }) : '';
   };
 
-  const row = (key: number, title: string, sub: string, at: AyahRef, current: boolean, extra = '', fraction = 0) => (
+  const row = (key: number, title: string, sub: string, at: AyahRef, current: boolean, extra = '', fraction = 0, virtue = false) => (
     <Pressable key={key} accessibilityRole="button" onPress={() => open(at)} style={[styles.row, current && styles.rowCurrent]}>
       <View style={[styles.badge, current && styles.badgeCurrent]}>
         {fraction > 0 ? <ProgressRing fraction={fraction} /> : null}
         <AppText style={styles.badgeText}>{num(key)}</AppText>
       </View>
-      <AppText style={styles.name}>
-        {title}
-        {extra ? <AppText style={styles.stories}>{` ${extra}`}</AppText> : null}
-      </AppText>
+      <View style={styles.nameRow}>
+        <AppText style={styles.nameText}>
+          {title}
+          {extra ? <AppText style={styles.stories}>{` ${extra}`}</AppText> : null}
+        </AppText>
+        {/* «✦ فضل»: the surah has an authentic hadith on its virtue (D172, §٥٦). */}
+        {virtue ? <AppText style={styles.virtue}>{`✦ ${t('virtue.mark')}`}</AppText> : null}
+      </View>
       <AppText style={styles.sub}>{sub}</AppText>
     </Pressable>
   );
@@ -258,6 +263,7 @@ export default function MushafScreen() {
                   position?.surah === s.n,
                   stories(s.n),
                   surahFraction(seen, s.n, s.ayahs),
+                  hasVirtue(s.n),
                 );
               }
               const at = JUZ_STARTS[n - 1];
@@ -391,7 +397,9 @@ const styles = makeStyles(() =>
     },
     ring: { position: 'absolute' },
     badgeText: { fontSize: 13, lineHeight: 20, color: colors.gold },
-    name: { flex: 1, fontFamily: fonts.semibold, fontSize: 17, lineHeight: 26 },
+    nameRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
+    nameText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 17, lineHeight: 26 },
+    virtue: { overflow: 'hidden', paddingHorizontal: 6, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(240,207,133,0.7)', backgroundColor: 'rgba(240,207,133,0.08)', fontSize: 10.5, lineHeight: 16, color: colors.gold },
     stories: {
       fontFamily: fonts.medium,
       fontSize: 12,

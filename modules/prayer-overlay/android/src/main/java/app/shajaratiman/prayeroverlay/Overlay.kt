@@ -45,8 +45,11 @@ object Overlay {
 
   fun isShowing() = card != null
 
-  /** A prayer card is up (an azkar card does not count: a prayer card may replace it, never the other way round). */
-  fun isPrayerShowing() = card != null && current?.kind != "azkar"
+  /** A prayer card is up (the gentle cards do not count: a prayer card may replace them, never the other way round). */
+  fun isPrayerShowing() = card != null && current?.kind !in GENTLE
+
+  /** Cards that never record a prayer and give way to a prayer card (D172 adds «أيام العذر» and «حديث اليوم»). */
+  val GENTLE = setOf("azkar", "excused", "hadith")
 
   private var whisperView: View? = null
   private var whisperTask: Runnable? = null
@@ -170,6 +173,8 @@ object Overlay {
     "followup" -> followUpCard(c, ui, e)
     "anchor", "nafl" -> anchorCard(c, ui, e)
     "azkar" -> azkarCard(c, ui, e)
+    "excused" -> excusedCard(c, ui, e)
+    "hadith" -> hadithCard(c, ui, e)
     else -> if (e.kind == "adhan" && e.isComeback(c)) comebackCard(c, ui, e, playing) else adhanCard(c, ui, e, playing)
   }
 
@@ -516,6 +521,92 @@ object Overlay {
     val buttons = ui.row(gap = 10)
     buttons.addView(ui.goldButton(e.str("read"), 56, check = false) { record(); dismiss(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1.2f))
     buttons.addView(ui.glassButton(e.str("later"), 56) { dismiss(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1f))
+    col.addView(buttons)
+    return branched(c, ui, col, ui.cardDrawable())
+  }
+
+  /** Opens a link of the app (a card button) and closes the card and its lock-screen notification. */
+  private fun openLink(c: Context, e: Entry) {
+    runCatching {
+      c.startActivity(
+        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(e.str("link")))
+          .setPackage(c.packageName)
+          .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+      )
+    }
+    Fallback.cancel(c, e)
+    dismiss(c)
+  }
+
+  /** The header of the gentle cards: medallion (gold, or rose for «أيام العذر»), eyebrow and title. */
+  private fun gentleHeader(c: Context, ui: Ui, e: Entry, art: List<Op>, rose: Boolean): View {
+    val header = ui.row(gap = 12)
+    val icon = FrameLayout(c).apply {
+      background = if (rose) {
+        GradientDrawable().apply {
+          shape = GradientDrawable.OVAL
+          gradientType = GradientDrawable.RADIAL_GRADIENT
+          setGradientCenter(0.35f, 0.3f)
+          gradientRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 30f, c.resources.displayMetrics)
+          colors = if (Theme.light) intArrayOf(0xFFF6E6E0.toInt(), 0xFFEBCFC6.toInt()) else intArrayOf(rgbaRaw("#4A2F30"), rgbaRaw("#24191A"))
+          setStroke(ui.dp(1), rgbaRaw("#F4B6A8", 0.6f))
+        }
+      } else ui.iconCircle()
+    }
+    icon.addView(ArtView(c, 24f, 24f, art), FrameLayout.LayoutParams(ui.dp(24), ui.dp(24), Gravity.CENTER))
+    header.addView(icon, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+    val titles = ui.column(gap = 0)
+    titles.addView(ui.text(e.str("eyebrow"), 13f, if (rose) "#F4B6A8" else "#F0CF85"))
+    titles.addView(ui.text(e.str("title"), 21f, "#F6F3EA", bold = true))
+    header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    return header
+  }
+
+  /**
+   * «هل انتهت أيام العذر؟» (D172, design §٥٣): silent, once a day. «نعم، انتهت» opens the app's `excused-end` link (it ends the
+   * days and re-plans the cards); «ليس بعد» closes it until tomorrow. Nothing is recorded here.
+   */
+  private fun excusedCard(c: Context, ui: Ui, e: Entry): View {
+    val col = ui.column(gap = 12).apply {
+      background = ui.cardDrawable()
+      setPadding(ui.dp(18), ui.dp(20), ui.dp(18), ui.dp(18))
+    }
+    val rose = if (Theme.light) rgbaRaw("#C9766A") else rgbaRaw("#F4B6A8")
+    col.addView(gentleHeader(c, ui, e, Arts.lotus(rose), rose = true))
+    col.addView(ui.text(e.str("body"), 15f, "#C3CEC8", lineHeight = 1.7f))
+    col.addView(ui.text(e.str("note"), 12f, "#9AA8A1"))
+    val buttons = ui.row(gap = 10)
+    buttons.addView(ui.goldButton(e.str("yes"), 56, check = false) { openLink(c, e) }, LinearLayout.LayoutParams(0, ui.dp(56), 1.2f))
+    buttons.addView(ui.glassButton(e.str("no"), 56) { Fallback.cancel(c, e); dismiss(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1f))
+    col.addView(buttons)
+    return branched(c, ui, col, ui.cardDrawable())
+  }
+
+  /**
+   * «حديث اليوم» (D172, design §٥٤): the hadith word for word in a frame that scrolls when it is long, its source line, and
+   * «اقرأ الشرح» (its page in the app) / «حسنًا». Silent; nothing is recorded and the tree never changes.
+   */
+  private fun hadithCard(c: Context, ui: Ui, e: Entry): View {
+    val col = ui.column(gap = 12).apply {
+      background = ui.cardDrawable()
+      setPadding(ui.dp(18), ui.dp(20), ui.dp(18), ui.dp(18))
+    }
+    col.addView(gentleHeader(c, ui, e, Arts.hadith(rgba("#F0CF85")), rose = false))
+    val box = ui.column(gap = 6).apply {
+      background = ui.box(14, "#FFFFFF", 0.035f, "#A9B5AE", 0.18f)
+      setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10))
+    }
+    box.addView(ui.text(e.str("text"), 16f, "#EDEBE3", lineHeight = 1.9f))
+    box.addView(ui.text(e.str("source"), 11.5f, "#9AA8A1"))
+    val maxH = (c.resources.displayMetrics.heightPixels * 0.36f).toInt()
+    val scroll = object : android.widget.ScrollView(c) {
+      override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST))
+    }.apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(box) }
+    col.addView(scroll)
+    col.addView(ui.text(e.str("note"), 12f, "#9AA8A1"))
+    val buttons = ui.row(gap = 10)
+    buttons.addView(ui.goldButton(e.str("read"), 56, check = false) { openLink(c, e) }, LinearLayout.LayoutParams(0, ui.dp(56), 1.2f))
+    buttons.addView(ui.glassButton(e.str("ok"), 56) { Fallback.cancel(c, e); dismiss(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1f))
     col.addView(buttons)
     return branched(c, ui, col, ui.cardDrawable())
   }

@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "app.shajaratiman",
-      "versionCode": 17,
+      "versionCode": 18,
       "adaptiveIcon": {
         "backgroundColor": "#061114",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

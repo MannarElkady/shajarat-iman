@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { getSetting, setSetting } from '@/db/settingsRepo';
+import { getGender, setGender as saveGender, type Gender } from '@/features/profile/gender';
 import { changeWeekend, DEFAULT_WEEKEND, type WeekendSetting } from '@/features/quran/weekend';
 import { localDayKey } from '@/lib/dates';
 import i18n from '@/i18n';
@@ -14,6 +15,9 @@ type AppState = {
   onboarded: boolean;
   /** Weekend days (D62): the Journey offers the long story on these days (D63). */
   weekend: WeekendSetting;
+  /** Who uses the app (D169): only women see «أيام العذر». null = not asked or skipped. */
+  gender: Gender | null;
+  setGender: (g: Gender | null) => void;
   hydrate: (language: Language, digits?: DigitStyle, onboarded?: boolean) => void;
   finishOnboarding: () => void;
   setLanguage: (language: Language) => Promise<void>;
@@ -26,12 +30,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   digits: 'arab',
   onboarded: false,
   weekend: DEFAULT_WEEKEND,
+  gender: null,
+  setGender: (gender) => {
+    saveGender(gender);
+    set({ gender });
+  },
   hydrate: (language, digits, onboarded = false) =>
     set({
       language,
       digits: digits ?? defaultDigitsFor(language),
       onboarded,
       weekend: getSetting<WeekendSetting>('weekendDays', DEFAULT_WEEKEND),
+      gender: getGender(),
     }),
   finishOnboarding: () => {
     setSetting('onboarded', true);

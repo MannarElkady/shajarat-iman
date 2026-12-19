@@ -20,7 +20,7 @@ import { BeadCounter } from '@/ui/components/azkar/BeadCounter';
 import { CheckIcon, CrescentIcon, SunIcon } from '@/ui/components/Icons';
 import { ScreenBackground } from '@/ui/components/ScreenBackground';
 import { ScreenHeader } from '@/ui/components/SettingsList';
-import { colors, fixed, fonts, makeStyles } from '@/ui/theme';
+import { colors, fixed, fonts, lc, makeStyles } from '@/ui/theme';
 
 /**
  * «الأذكار» (M12, redesigned D138): morning / evening tabs on a soft dawn or night glow; each item with its name
@@ -164,7 +164,7 @@ export default function AzkarScreen() {
         <View style={[styles.footer, finished && styles.footerDone]}>
           <View style={styles.ring}>
             <Svg width={46} height={46} viewBox="0 0 46 46" style={styles.ringSvg}>
-              <Circle cx={23} cy={23} r={19} fill="none" stroke="rgba(240,207,133,0.25)" strokeWidth={3} />
+              <Circle cx={23} cy={23} r={19} fill="none" stroke={lc('rgba(240,207,133,0.25)')} strokeWidth={3} />
               <Circle
                 cx={23}
                 cy={23}
@@ -180,9 +180,15 @@ export default function AzkarScreen() {
             {finished ? <CheckIcon color={colors.gold} size={18} /> : <AppText style={styles.ringText}>{L(doneN)}</AppText>}
           </View>
           <View style={styles.footerText}>
-            <AppText style={styles.footerTitle}>{t(finished ? (which === 'morning' ? 'azkar.finishedMorning' : 'azkar.finishedEvening') : which === 'morning' ? 'azkar.morning' : 'azkar.evening')}</AppText>
+            <AppText style={styles.footerTitle}>
+              {t(
+                finished ? (which === 'morning' ? 'azkar.finishedMorning' : 'azkar.finishedEvening') : which === 'morning' ? 'azkar.morning' : 'azkar.evening',
+              )}
+            </AppText>
             <AppText style={styles.footerSub} numberOfLines={2}>
-              {finished ? t(which === 'morning' ? 'azkar.dewNote' : 'azkar.fireflyNote') : `${t('azkar.ofCount', { n: L(doneN), m: L(total) })} · ${t('azkar.tapHint')}`}
+              {finished
+                ? t(which === 'morning' ? 'azkar.dewNote' : 'azkar.fireflyNote')
+                : `${t('azkar.ofCount', { n: L(doneN), m: L(total) })} · ${t('azkar.tapHint')}`}
             </AppText>
           </View>
           {finished ? null : (
@@ -244,7 +250,15 @@ const styles = makeStyles(() =>
     footerText: { flex: 1, gap: 1 },
     footerTitle: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, color: colors.text },
     footerSub: { fontSize: 11.5, lineHeight: 17, color: colors.textSubtle },
-    readAll: { minHeight: 36, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(240,207,133,0.6)', paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+    readAll: {
+      minHeight: 36,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: 'rgba(240,207,133,0.6)',
+      paddingHorizontal: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     readAllText: { fontSize: 12.5, lineHeight: 18, color: colors.gold },
     name: {
       flexShrink: 1,

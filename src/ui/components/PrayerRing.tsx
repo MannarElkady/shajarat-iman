@@ -208,8 +208,8 @@ export function PrayerRing({
             {s === 'wilting' ? (
               <View pointerEvents="none" style={styles.qadaBadge}>
                 <Svg width={12} height={12} viewBox="0 0 24 24">
-                  <Path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" fill="none" stroke="#1A1F18" strokeWidth={3} strokeLinecap="round" />
-                  <Path d="M4 3.5v5.5h5.5" fill="none" stroke="#1A1F18" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                  <Path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" fill="none" stroke={lc('#1A1F18')} strokeWidth={3} strokeLinecap="round" />
+                  <Path d="M4 3.5v5.5h5.5" fill="none" stroke={lc('#1A1F18')} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
               </View>
             ) : null}

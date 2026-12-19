@@ -9,6 +9,7 @@ import { getSetting, setSetting } from '@/db/settingsRepo';
 import { loadSurah, SURAHS } from '@/features/quran/content';
 import { ayahKey, buildBlocks, type Block } from '@/features/quran/mushaf';
 import { scrollMaySave, surahFraction, surahSeen } from '@/features/quran/progress';
+import { virtuesOf } from '@/features/quran/virtues';
 import { loadFullPosition, markSeen, savePosition, seenKeys } from '@/features/quran/readingRepo';
 import { createScrollTracker } from '@/features/quran/seen';
 import { partOfAyah, storyBreaks } from '@/features/story/units';
@@ -22,6 +23,7 @@ import { SurahVine } from '@/ui/components/SurahVine';
 import { GlassIconButton } from '@/ui/components/GlassIconButton';
 import { BackIcon, ForwardIcon } from '@/ui/components/Icons';
 import { ScreenBackground } from '@/ui/components/ScreenBackground';
+import { VirtueSheet } from '@/ui/components/VirtueSheet';
 import { colors, fonts, makeStyles, lcs, lc } from '@/ui/theme';
 
 type Pairs = NonNullable<FlatListProps<Block>['viewabilityConfigCallbackPairs']>;
@@ -51,6 +53,8 @@ function Surah({ surahParam, ayahParam }: { surahParam: string; ayahParam?: stri
   const [translation, setTranslation] = useState(() => getSetting<boolean>(`mushafTranslation.${language}`, language === 'en'));
   const [selected, setSelected] = useState<number | null>(null);
   const [seen, setSeen] = useState(() => seenKeys());
+  const virtues = useMemo(() => virtuesOf(surah), [surah]);
+  const [virtueOpen, setVirtueOpen] = useState(false);
   const name = language === 'ar' ? info.ar : info.en;
 
   const blocks = useMemo(
@@ -219,6 +223,12 @@ function Surah({ surahParam, ayahParam }: { surahParam: string; ayahParam?: stri
                   <AppText style={styles.surahMeta}>
                     {`${t(`quran.ayat_${pluralForm(info.ayahs, language)}`, { n: localizeDigits(info.ayahs, digits) })} · ${t(`mushaf.${info.type}`)}`}
                   </AppText>
+                  {/* «✦ فضلها»: only on surahs with an authentic hadith on their virtue (D172, §٥٦). */}
+                  {virtues.length ? (
+                    <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setVirtueOpen(true)} style={styles.virtueChip}>
+                      <AppText style={styles.virtueText}>{`✦ ${t('virtue.chip')}`}</AppText>
+                    </Pressable>
+                  ) : null}
                 </LinearGradient>
                 {content.basmala ? <AppText style={[styles.basmala, { fontSize: size }]}>{content.basmala}</AppText> : null}
               </View>
@@ -255,6 +265,7 @@ function Surah({ surahParam, ayahParam }: { surahParam: string; ayahParam?: stri
         onClose={() => setSelected(null)}
         onMarked={() => setSeen(seenKeys())}
       />
+      {virtues.length ? <VirtueSheet visible={virtueOpen} onClose={() => setVirtueOpen(false)} surahName={name} virtues={virtues} /> : null}
     </ScreenBackground>
   );
 }
@@ -339,6 +350,8 @@ const styles = makeStyles(() =>
       color: colors.textStrong,
     },
     surahMeta: { fontSize: 13, lineHeight: 20, color: colors.textMuted },
+    virtueChip: { position: 'absolute', top: 10, end: 10, minHeight: 28, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(240,207,133,0.7)', backgroundColor: 'rgba(240,207,133,0.1)', justifyContent: 'center' },
+    virtueText: { fontSize: 12, lineHeight: 18, color: colors.gold },
     basmala: { fontFamily: fonts.quran, color: '#F2EEE3', textAlign: 'center' },
     // `direction` keeps a block's last line on the right in the English (left-to-right) layout too.
     quran: {

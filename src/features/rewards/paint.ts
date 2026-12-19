@@ -52,14 +52,16 @@ function drawShapes(canvas: SkCanvas, shapes: Shape[]) {
   }
 }
 
-/** The scene in two pictures, `bake` times the 390 × 790 design size: `back` = the glow, the soil and the roots, which
- * never move; `tree` = the trunk and crown alone on a clear ground, the only part the steady sway moves. */
-export type ScenePng = { tree: Uint8Array; back: Uint8Array };
+/** The scene in three pictures, `bake` times the 390 × 790 design size: `back` = the glow, the soil and the roots, which
+ * never move; `tree` = the trunk and crown alone on a clear ground, the only part the steady sway moves; `air` = the
+ * motes of light around the crown, over the tree, still like the back (lights in the air do not lean with the branches). */
+export type ScenePng = { tree: Uint8Array; back: Uint8Array; air: Uint8Array };
 
 export function paintScene(model: TreeModel, bake: number): ScenePng | null {
   const back = paintBack(model, bake);
-  const tree = paintTree(model, bake);
-  return back && tree ? { back, tree } : null;
+  const tree = paintTree(model, bake, model.shapes);
+  const air = paintTree(model, bake, model.air);
+  return back && tree && air ? { back, tree, air } : null;
 }
 
 function surfaceOf(bake: number) {
@@ -93,8 +95,8 @@ function paintBack(model: TreeModel, bake: number): Uint8Array | null {
   return png(surface);
 }
 
-/** The tree alone (trunk, limbs, leaves, blossoms, fruit, lights) on a clear ground. */
-function paintTree(model: TreeModel, bake: number): Uint8Array | null {
+/** Shapes in tree space (the tree alone, or the air over it) on a clear ground. */
+function paintTree(model: TreeModel, bake: number, shapes: Shape[]): Uint8Array | null {
   const surface = surfaceOf(bake);
   if (!surface) return null;
   const canvas = surface.getCanvas();
@@ -102,7 +104,7 @@ function paintTree(model: TreeModel, bake: number): Uint8Array | null {
   canvas.translate(TREE.cx, TREE.groundY);
   canvas.scale(TREE.unit * displayScale(model.scale), TREE.unit * displayScale(model.scale));
   canvas.translate(-TREE.cx, -TREE.base);
-  drawShapes(canvas, model.shapes);
+  drawShapes(canvas, shapes);
   canvas.restore();
   return png(surface);
 }

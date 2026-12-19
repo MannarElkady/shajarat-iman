@@ -4,7 +4,9 @@
  */
 import * as Notifications from 'expo-notifications';
 
-import { schedulePauseAsk } from '@/features/habit/pauseAsk';
+import { getSetting } from '@/db/settingsRepo';
+import { DEFAULT_PAUSE_ASK, PAUSE_ASK_KEY, schedulePauseAsk } from '@/features/habit/pauseAsk';
+import { getDailyHadith } from '@/features/hadith/dailySettings';
 import { PrayerOverlay, type OverlayEntry } from '../../modules/prayer-overlay';
 import { AT_TIME, isCueKey, type Anchor } from '@/features/habit/anchors';
 import { prevOccurrenceKey } from '@/features/habit/comeback';
@@ -25,6 +27,8 @@ import { azkarEntries } from './azkar';
 import { getMute, muteEntries } from '@/features/mute/plan';
 import { naflCards, toNaflEntry } from './nafl';
 import { scheduleFastReminders } from './fastNotes';
+import { dailyHadithEntries, dailyHadithPlan, loadDailyRecords, scheduleDailyHadithNotifications } from './dailyHadith';
+import { excusedAskEntries } from './excusedAsk';
 import { fridayHourEntries } from './fridayHour';
 import { getLiveNext, liveNextEntries } from './liveNext';
 import { scheduleSuhoor } from './ramadanNotes';
@@ -277,10 +281,19 @@ export async function rescheduleCards(days: DayTimes[], logged: Set<string>, ctx
   // Paused: replace the stored list with an empty one. Only cancelling would keep the list, and a
   // reboot or a clock change would register those cards again.
   await scheduleJumuahReminders(days, logged, ctx, now).catch(() => undefined);
-  await schedulePauseAsk(!!ctx.paused, ctx.lang).catch(() => undefined);
+  // «هل انتهت أيام العذر؟» (D172): a card over apps on Android (or the phone's notification with both buttons); the plain
+  // expo notification only where there is no card (iOS), so it is never asked twice.
+  await schedulePauseAsk(!!ctx.paused && !PrayerOverlay.available, ctx.lang).catch(() => undefined);
+  // «حديث اليوم» (D172): none when off or during «أيام العذر»; iOS gets a quiet notification instead of the card.
+  const hadithPlan = dailyHadithPlan(now, getDailyHadith(), !!ctx.paused);
+  const hadith = dailyHadithEntries(hadithPlan, await loadDailyRecords(hadithPlan).catch(() => ({})), ctx.lang);
+  if (!PrayerOverlay.available) await scheduleDailyHadithNotifications(hadith, ctx.lang).catch(() => undefined);
+  const themed = (list: OverlayEntry[]) => list.map((e) => ({ ...e, s: { ...e.s, theme: ctx.theme ?? 'system' } }));
   await scheduleSuhoor(days, ctx.lang, !!ctx.paused, now).catch(() => undefined);
   await scheduleFastReminders(ctx.lang, !!ctx.paused, now).catch(() => undefined);
-  if (ctx.paused) return PrayerOverlay.schedule([], i18n.getFixedT(ctx.lang)('card.channel'));
+  // Paused: only the daily question remains (no prayer, azkar or hadith cards).
+  if (ctx.paused)
+    return PrayerOverlay.schedule(themed(excusedAskEntries(now, true, ctx.lang, getSetting<string>(PAUSE_ASK_KEY, DEFAULT_PAUSE_ASK))), i18n.getFixedT(ctx.lang)('card.channel'));
   const anchorTimes = Object.fromEntries((ctx.anchors ?? []).map((a) => [a.prayer, a.time]));
   const alerts = ctx.alerts;
   const plan = buildCardPlan(now, days, {
@@ -296,10 +309,7 @@ export async function rescheduleCards(days: DayTimes[], logged: Set<string>, ctx
   const mute = muteEntries(now, days, getMute(), 3, ctx.lang === 'ar');
   const friday = fridayHourEntries(now, days, loadReminders().fridayHour, ctx.lang, ctx.digits);
   const live = liveNextEntries(now, days, getLiveNext(), ctx.lang, ctx.digits);
-  const entries = [...[...plan, ...reminders].map((c) => toEntry(c, ctx)), ...nafl, ...azkar, ...mute, ...friday, ...live].map((e) => ({
-    ...e,
-    s: { ...e.s, theme: ctx.theme ?? 'system' },
-  }));
+  const entries = themed([...[...plan, ...reminders].map((c) => toEntry(c, ctx)), ...nafl, ...azkar, ...mute, ...friday, ...live, ...hadith]);
   return PrayerOverlay.schedule(entries, i18n.getFixedT(ctx.lang)('card.channel'));
 }
 

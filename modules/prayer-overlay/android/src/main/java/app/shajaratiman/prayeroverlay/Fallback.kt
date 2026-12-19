@@ -82,6 +82,45 @@ object Fallback {
     runCatching { NotificationManagerCompat.from(c).notify(e.key.hashCode(), b.build()) }
   }
 
+  /**
+   * «أيام العذر» / «حديث اليوم» as the phone's notification (D172): no overlay permission, a prayer card is up, or the phone is
+   * locked. The first button opens the app's link (ends the days / the hadith page), the second closes it. Silent («أيام العذر»
+   * quiet like before), gone by itself when its time ends.
+   */
+  fun postGentle(c: Context, e: Entry) {
+    val nm = c.getSystemService(NotificationManager::class.java)
+    val excused = e.kind == "excused"
+    val channel = if (excused) "pause_question" else "daily_hadith"
+    nm.createNotificationChannel(
+      NotificationChannel(channel, e.str("channelName").ifEmpty { channel }, if (excused) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT),
+    )
+    val open = PendingIntent.getActivity(
+      c,
+      e.key.hashCode(),
+      Intent(Intent.ACTION_VIEW, Uri.parse(e.str("link"))).setPackage(c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    val launch = c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
+      PendingIntent.getActivity(c, ("launch" + e.key).hashCode(), it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+    val left = e.windowEndMs - System.currentTimeMillis()
+    val b = NotificationCompat.Builder(c, channel)
+      .setSmallIcon(c.applicationInfo.icon)
+      .setContentTitle(e.str("notifTitle"))
+      .setContentText(e.str("notifBody"))
+      .setStyle(NotificationCompat.BigTextStyle().bigText(e.str("notifBody")))
+      .setColor(rgbaRaw(if (excused) "#F4B6A8" else "#F0CF85"))
+      .setLargeIcon(Medallion.bitmap(c, Medallion.artFor(e.kind)))
+      .setCategory(NotificationCompat.CATEGORY_REMINDER)
+      .setSilent(true)
+      .setAutoCancel(true)
+      .setContentIntent(if (excused) launch ?: open else open)
+      .addAction(0, e.str(if (excused) "yes" else "read"), open)
+      .addAction(0, e.str(if (excused) "no" else "ok"), action(c, e, "dismiss"))
+    if (left > 0) b.setTimeoutAfter(left)
+    runCatching { NotificationManagerCompat.from(c).notify(notifId(e), b.build()) }
+  }
+
   /** «ساعة الإجابة»: the hadith, «read» (opens its page) and «ok»; gone by itself at Maghrib. */
   fun postFriday(c: Context, e: Entry) {
     val nm = c.getSystemService(NotificationManager::class.java)

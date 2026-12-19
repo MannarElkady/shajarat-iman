@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { hadithOfDay } from '@/features/hadith/today';
 import { itemsOf, LIBRARY_OCCASIONS, type Occasion, type OccasionIcon } from '@/features/dua/occasions';
 import { searchText } from '@/features/hadith/heen';
-import { childrenOf, countOf, getCategory, getItem, ITEMS, searchTitles, type HeenItem } from '@/features/hadith/heenIndex';
+import { childrenOf, countOf, getCategory, getItem, searchTitles, type HeenItem } from '@/features/hadith/heenIndex';
 import { getSaved } from '@/features/hadith/saved';
 import { normalizeArabic, splitMatch } from '@/features/hadith/text';
 import { localizeDigits } from '@/lib/digits';
@@ -25,12 +26,6 @@ const ICONS: Record<OccasionIcon, (c: string, size: number) => ReactNode> = {
   moon: (c, size) => <MoonIcon size={size} color={c} />,
 };
 
-/** «حديث اليوم»: one agreed-upon hadith a day, chosen by the local date (the same for everyone that day); a title from the index only. */
-function hadithOfToday(): HeenItem {
-  const d = new Date();
-  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
-  return ITEMS[day % ITEMS.length];
-}
 const ROSE = '#F4B6A8';
 
 /**
@@ -77,7 +72,8 @@ export default function LibraryScreen() {
     return word ? LIBRARY_OCCASIONS.filter((o) => normalizeArabic(o.ar).includes(key) || o.en.toLowerCase().includes(key)) : LIBRARY_OCCASIONS;
   }, [word]);
   const topics = useMemo(() => childrenOf(null), []);
-  const today = useMemo(() => hadithOfToday(), []);
+  // «حديث اليوم»: the same pick as «البستان» and the card over apps (D172).
+  const today = useMemo(() => hadithOfDay(), []);
   const topic = today.cats[0] ? getCategory(today.cats[0]) : undefined;
 
   const name = (o: Occasion) => (language === 'en' ? o.en : o.ar);

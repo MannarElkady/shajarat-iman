@@ -1,17 +1,25 @@
 /**
- * What plays when the app opens after the tree has grown (F05 §5, D87): only what is new since the last
- * view, newest first, about 3 s in total, at most 2 fruit moments; the rest just appears. Each piece is one motion
- * (design §٤١ب): a spark runs from the roots along the doer's limb, then the new thing grows and settles. Pure.
+ * What plays when the app opens after the tree has grown (F05 §5, design §٤٩ / D167): only what is new since the last
+ * view, at most 3 pieces one after another — fruit first, then blossoms, then the newest leaves — each about 3.5 s;
+ * everything else simply appears with the new picture. Each piece is one motion: a spark runs along the painted wood
+ * to where the new thing is painted, then it grows there and settles. Pure.
  */
-export type ReplayElement = { id: string; kind: string; x: number; y: number };
-export type ReplayKind = 'leaf' | 'golden' | 'blossom' | 'fruit' | 'dew' | 'firefly';
-export type Step = { id: string; kind: ReplayKind; x: number; y: number; startMs: number; durMs: number };
+import type { Look } from './tree';
 
-/** One piece, spark + growth + settle: never longer than 1.6 s. */
-export const DURATION: Record<ReplayKind, number> = { leaf: 1100, golden: 1300, blossom: 1600, fruit: 1400, dew: 1000, firefly: 1000 };
-export const MAX_STEPS = 10;
+export type ReplayElement = { id: string; kind: string; x: number; y: number; look?: Look };
+export type ReplayKind = 'leaf' | 'golden' | 'blossom' | 'fruit' | 'dew' | 'firefly';
+export type Step = { id: string; kind: ReplayKind; x: number; y: number; look?: Look; startMs: number; durMs: number };
+
+/** One piece, spark + wood + growth + settle (design §٤٩: calm, about 3.5 s). */
+export const DURATION: Record<ReplayKind, number> = { leaf: 3200, golden: 3400, blossom: 3800, fruit: 3600, dew: 3000, firefly: 3000 };
+/** At most this many pieces play, one after another. */
+export const MAX_STEPS = 3;
 export const MAX_FRUIT = 2;
-export const TOTAL_MS = 3000;
+/** The pause between two pieces. */
+export const GAP_MS = 150;
+/** The new picture fades in over the old one, while the motion fades out (shorter after a tap). */
+export const HANDOVER_MS = 400;
+export const HANDOVER_TAP_MS = 250;
 
 const ORDER: ReplayKind[] = ['fruit', 'blossom', 'golden', 'leaf', 'dew', 'firefly'];
 const isKind = (k: string): k is ReplayKind => (ORDER as string[]).includes(k);
@@ -41,15 +49,15 @@ export function planReplay(all: ReplayElement[], seen: Set<string>): { steps: St
     picked.push(e);
   }
 
-  // One after another, a little overlapped; squeezed to fit in TOTAL_MS.
+  // One after another, never overlapping.
   let at = 0;
-  const raw = picked.map((e) => {
-    const start = at;
-    at += DURATION[e.kind] * 0.45;
-    return start;
+  const steps = picked.map((e) => {
+    const step: Step = { id: e.id, kind: e.kind, x: e.x, y: e.y, look: e.look, startMs: at, durMs: DURATION[e.kind] };
+    at += DURATION[e.kind] + GAP_MS;
+    return step;
   });
-  const lastEnd = picked.length ? raw[raw.length - 1] + DURATION[picked[picked.length - 1].kind] : 0;
-  const k = lastEnd > TOTAL_MS ? (TOTAL_MS - DURATION[picked[picked.length - 1].kind]) / raw[raw.length - 1] : 1;
-  const steps = picked.map((e, i) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, startMs: Math.round(raw[i] * k), durMs: DURATION[e.kind] }));
   return { steps, fresh: fresh.map(seenKey) };
 }
+
+/** When the last piece ends (0 when nothing plays). */
+export const replayEnd = (steps: Step[]) => Math.max(0, ...steps.map((s) => s.startMs + s.durMs));

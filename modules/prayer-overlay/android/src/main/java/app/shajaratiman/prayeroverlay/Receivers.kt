@@ -22,7 +22,7 @@ class AlarmReceiver : BroadcastReceiver() {
     if (e.kind == "adhan") MuteWindow.endNow(c)
     val now = System.currentTimeMillis()
     if (Store.isLogged(c, e.key) || now >= e.windowEndMs) return // answered, or the time has ended
-    if (e.kind == "tasbeeh" || e.kind == "azkar") {
+    if (e.kind == "tasbeeh" || e.kind in Overlay.GENTLE) {
       fireGentle(c, e)
       return
     }
@@ -54,6 +54,16 @@ class AlarmReceiver : BroadcastReceiver() {
     fun fireGentle(c: Context, e: Entry) {
       if (e.kind == "tasbeeh") return Overlay.whisper(c, e)
       val locked = c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+      // «أيام العذر» / «حديث اليوم» (D172): silent; the card, or the phone's notification with the same two buttons.
+      if (e.kind == "excused" || e.kind == "hadith") {
+        if (Settings.canDrawOverlays(c) && !Overlay.isPrayerShowing()) {
+          Overlay.show(c, e)
+          if (locked) Fallback.postGentle(c, e)
+        } else {
+          Fallback.postGentle(c, e)
+        }
+        return
+      }
       if (Settings.canDrawOverlays(c) && !Overlay.isPrayerShowing()) {
         Overlay.show(c, e)
         when (e.s.optString("azkarSound")) {
@@ -68,7 +78,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
     /** Show the card and play its sound. Shared with the dev preview so both follow the same rules. */
     fun fire(c: Context, e: Entry, overlay: Boolean) {
-      if (e.kind == "azkar" || e.kind == "tasbeeh") return fireGentle(c, e)
+      if (e.kind == "tasbeeh" || e.kind in Overlay.GENTLE) return fireGentle(c, e)
       // F12: the adhan on the first card only; every later card plays the ~3 s chime (D46).
       val onSilent = e.s.optString("onSilent") == "1"
       val sound = e.s.optString("sound", "full")

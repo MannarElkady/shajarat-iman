@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useReducedMotion } from '@/state/motionStore';
-import { colors } from '@/ui/theme';
+import { colors, makeStyles } from '@/ui/theme';
 
 /** A small gold ring that turns while an ayah loads (D142). Still when motion is reduced. */
 export function LoadingRing({ size = 14 }: { size?: number }) {
@@ -52,7 +52,9 @@ export function SoundBars({ height = 12 }: { height?: number }) {
   );
 }
 
-const styles = StyleSheet.create({
-  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  bar: { width: 2.5, borderRadius: 1.5, backgroundColor: colors.gold },
-});
+const styles = makeStyles(() =>
+  StyleSheet.create({
+    bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+    bar: { width: 2.5, borderRadius: 1.5, backgroundColor: colors.gold },
+  }),
+);

@@ -158,6 +158,37 @@ export const fixed = (c: string) => {
   return f;
 };
 
+/**
+ * The dawn twin of one night *light* (a glow, a mote, a lit vein, a lantern): pale lights vanish on the dawn paper,
+ * so a pale warm light turns deep amber and a pale mint one deep teal; `k` scales its alpha (a little stronger by default,
+ * softer for the wide glows). A dark glow
+ * (a contact shadow) turns a soft brown. Other colours are kept. Pure; for the tree's lights only (not `toLight`,
+ * which would turn a light into dark ink).
+ */
+export function toLamp(color: string, k = 1.15): string {
+  const rgba = parseColor(color);
+  if (!rgba) return color;
+  const [r, g, b, a] = rgba;
+  const [h, s, l] = toHsl(r, g, b);
+  const deg = h * 360;
+  let o: readonly number[] | null = null;
+  let alpha = Math.min(1, a * k);
+  if (l < 0.12) {
+    o = [120, 92, 52];
+    alpha = a * 0.4;
+  } else if (l >= 0.6 && s >= 0.4 && deg >= 25 && deg <= 62) o = fromHsl(38 / 360, 0.85, 0.5);
+  else if (l >= 0.6 && s >= 0.4 && deg >= 135 && deg <= 200) o = fromHsl(160 / 360, 0.65, 0.4);
+  if (!o) return color;
+  const [R, G, B] = o.map((v) => Math.max(0, Math.min(255, Math.round(v))));
+  return `rgba(${R},${G},${B},${Math.round(alpha * 1000) / 1000})`;
+}
+
+/** The stars' colour: pale at night; on the dawn paper a pale star vanishes, so they are warm gold (owner: show them in light mode too). */
+export const starColor = () => (current === 'light' ? '#B8862F' : darkColors.star);
+
+/** A night light as the current scheme shows it (see `toLamp`). */
+export const lamp = (color: string) => (current === 'light' ? toLamp(color) : color);
+
 /** A tuple of night colours (gradients). */
 export const lcs = <T extends readonly string[]>(a: T): T => a.map(lc) as unknown as T;
 

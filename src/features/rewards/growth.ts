@@ -48,7 +48,8 @@ export function levelsOf(n: number, awake: boolean): number {
   return awake ? l : Math.min(l, 2);
 }
 
-export type Branch = { c: Curve; w0: number; w1: number; level: number };
+/** `node`: the skeleton node a branch ends at (for the growth motion; not used for drawing). */
+export type Branch = { c: Curve; w0: number; w1: number; level: number; node?: number };
 
 /** Limb width at the trunk: awake 4 → 9, sleeping 2.5 → 5 (slim: special by character, not thickness). */
 export const limbWidth = (n: number, awake: boolean) => (awake ? 4 : 2.5) + (awake ? 5 : 2.5) * limbGrowth(n);

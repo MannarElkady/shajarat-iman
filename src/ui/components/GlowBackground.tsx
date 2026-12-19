@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { colors, getScheme, gradients, makeStyles } from '@/ui/theme';
+import { colors, getScheme, gradients, makeStyles, starColor } from '@/ui/theme';
 
 type Props = {
   children: ReactNode;
@@ -39,9 +39,9 @@ export function GlowBackground({ children, glow = '120,220,170', glowOpacity = 0
         </Defs>
         <Rect width="100%" height="100%" fill="url(#bgGlow)" />
       </Svg>
-      {stars && getScheme() === 'night' && (
+      {stars && (
         <Svg width={390} height={300} viewBox="0 0 390 300" style={styles.stars} pointerEvents="none">
-          <G fill={colors.star}>
+          <G fill={starColor()}>
             <Circle cx="40" cy="50" r="1" opacity={0.5} />
             <Circle cx="120" cy="24" r="0.8" opacity={0.4} />
             <Circle cx="300" cy="40" r="1" opacity={0.55} />
