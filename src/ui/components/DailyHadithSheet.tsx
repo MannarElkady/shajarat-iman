@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { getDailyHadith, setDailyHadith, type DailyHadith } from '@/features/hadith/dailySettings';
 import { formatHM } from '@/notifications/cards';
@@ -45,7 +45,7 @@ export function DailyHadithSheet({ visible, onClose, onChange }: { visible: bool
           <AppText accessibilityRole="header" style={styles.title}>
             {t('dailyHadith.title')}
           </AppText>
-          <AppText style={styles.sub}>{t('dailyHadith.sub')}</AppText>
+          <AppText style={styles.sub}>{t(Platform.OS === 'ios' ? 'dailyHadith.subIos' : 'dailyHadith.sub')}</AppText>
         </View>
         <Toggle value={cfg.on} onChange={(on) => save({ ...cfg, on })} label={t('dailyHadith.title')} />
       </View>

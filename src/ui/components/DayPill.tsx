@@ -66,11 +66,11 @@ export const DayPill = memo(function DayPill({
         {hijri ? <Moon day={hijri.day} /> : null}
         <View style={styles.lines}>
           {hij ? (
-            <AppText style={styles.hijri} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.3}>
+            <AppText style={styles.hijri} numberOfLines={1} maxFontSizeMultiplier={1.3}>
               {hij}
             </AppText>
           ) : null}
-          <AppText style={hij ? styles.greg : styles.hijri} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.3}>
+          <AppText style={hij ? styles.greg : styles.hijri} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {greg}
           </AppText>
         </View>

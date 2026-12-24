@@ -66,6 +66,7 @@ object Widgets {
       ids.forEach { id -> runCatching { m.updateAppWidget(id, draw(c, d, now, m.getAppWidgetOptions(id))) } }
     }
     scheduleTick(c, d, now, any)
+    parsed = null
   }
 
   // ---------- the data ----------
@@ -86,7 +87,13 @@ object Widgets {
     val tracked: Boolean,
   )
 
-  private fun prayers(d: JSONObject): List<P> {
+  /** The list is 30 days long: it is read once per redraw, not once per widget. */
+  private var parsed: Pair<JSONObject, List<P>>? = null
+
+  private fun prayers(d: JSONObject): List<P> =
+    parsed?.takeIf { it.first === d }?.second ?: parse(d).also { parsed = d to it }
+
+  private fun parse(d: JSONObject): List<P> {
     val out = mutableListOf<P>()
     val days = d.optJSONArray("days") ?: return out
     for (i in 0 until days.length()) {
@@ -153,7 +160,9 @@ object Widgets {
   private fun empty(v: RemoteViews, d: JSONObject?): RemoteViews {
     v.setViewVisibility(R.id.w_body, View.GONE)
     v.setViewVisibility(R.id.w_empty, View.VISIBLE)
-    d?.optJSONObject("labels")?.optString("open")?.takeIf { it.isNotEmpty() }?.let { v.setTextViewText(R.id.w_empty, it) }
+    // Days were saved but none of them is left: the times ran out, which is not the same as no city chosen.
+    val label = if ((d?.optJSONArray("days")?.length() ?: 0) > 0) "stale" else "open"
+    d?.optJSONObject("labels")?.optString(label)?.takeIf { it.isNotEmpty() }?.let { v.setTextViewText(R.id.w_empty, it) }
     return v
   }
 

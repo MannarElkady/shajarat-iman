@@ -6,18 +6,13 @@ import type { CalcSettings, DayTimes } from './types';
 
 const BASE = 'https://api.aladhan.com/v1';
 
-/** AlAdhan's `tune` order: Imsak, Fajr, Sunrise, Dhuhr, Asr, Maghrib, Sunset, Isha, Midnight. */
-function tuneParam({ tune }: CalcSettings) {
-  return [0, tune.fajr, 0, tune.dhuhr, tune.asr, tune.maghrib, 0, tune.isha, 0].join(',');
-}
-
+/** The times as calculated: the person's minute adjustments are added on the phone, so changing one needs no network. */
 export function calendarUrl(s: CalcSettings, year: number, month: number) {
   const q = [
     `latitude=${s.lat.toFixed(4)}`,
     `longitude=${s.lng.toFixed(4)}`,
     `method=${s.method}`,
     `school=${s.school}`,
-    `tune=${tuneParam(s)}`,
     'calendarMethod=UAQ',
     'iso8601=true',
   ].join('&');
@@ -53,8 +48,17 @@ export function parseCalendar(json: { code: number; data: ApiDay[] }): DayTimes[
   });
 }
 
+/** A connection that never answers must not hold up the planning. */
+const TIMEOUT_MS = 15_000;
+
 export async function fetchMonth(s: CalcSettings, year: number, month: number): Promise<DayTimes[]> {
-  const res = await fetch(calendarUrl(s, year, month));
-  if (!res.ok) throw new Error(`AlAdhan ${res.status}`);
-  return parseCalendar(await res.json());
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(calendarUrl(s, year, month), { signal: abort.signal });
+    if (!res.ok) throw new Error(`AlAdhan ${res.status}`);
+    return parseCalendar(await res.json());
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -168,7 +168,9 @@ export function Chips<T extends string | number>({
 }
 
 /** Android 16 shows Live Updates on the always-on display; older phones would only get an ongoing notification. */
-export const liveNextSupported = Platform.OS === 'android' && Number(Platform.Version) >= 36;
+export const liveNextSupported = Platform.OS === 'ios' || (Platform.OS === 'android' && Number(Platform.Version) >= 36);
+/** On iPhone it is a Live Activity: no permission of its own to show or ask for. */
+const ios = Platform.OS === 'ios';
 
 /** «الصلاة القادمة على الشاشة الدائمة» (design §٤٤): one switch, off by default. */
 export function LiveNextCard() {
@@ -192,12 +194,12 @@ export function LiveNextCard() {
     <View style={styles.card}>
       <View style={styles.row}>
         <View style={styles.flex}>
-          <AppText style={styles.label}>{t('live.name')}</AppText>
-          <AppText style={styles.hint}>{t('live.hint')}</AppText>
+          <AppText style={styles.label}>{t(ios ? 'live.nameIos' : 'live.name')}</AppText>
+          <AppText style={styles.hint}>{t(ios ? 'live.hintIos' : 'live.hint')}</AppText>
         </View>
-        <Toggle value={on} onChange={change} label={t('live.name')} />
+        <Toggle value={on} onChange={change} label={t(ios ? 'live.nameIos' : 'live.name')} />
       </View>
-      {on ? (
+      {on && !ios ? (
         <>
           <AppText style={styles.hint}>{allowed ? t('live.allowed') : t('live.notAllowed')}</AppText>
           <Pressable accessibilityRole="button" onPress={() => PrayerOverlay.openLiveSettings()} style={styles.chip}>

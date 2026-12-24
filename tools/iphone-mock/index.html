@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>آيفون وأندرويد: الفروق</title>
+<meta name="claude:search" content="Design page, in Arabic, for a prayer app on iPhone. Side-by-side phone mock-ups show each place where the iPhone version must differ from Android because of an Apple limit, with the reason. Below are the screens that stay identical, a list of what still needs matching, and what needs a test on a real iPhone. Buttons switch colours, language and card. Night green and gold. Also: iOS vs Android comparison, platform differences.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Amiri+Quran&display=swap">
+<link rel="stylesheet" href="dist/cards.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="wrap">
+<h1>آيفون وأندرويد: الفروق</h1>
+<p>القاعدة: آيفون مثل أندرويد تمامًا، ولا فرق إلا حيث تمنع Apple. هذه ثمانية فروق لا بدّ منها، ثم ما يبقى متطابقًا، ثم ما لم يكتمل بعد. النصوص من التطبيق، والأوقات مثال.</p>
+</header>
+<div id="bar"><div class="wrap">
+<div class="seg" role="group" aria-label="الألوان"><button data-set="light" data-v="0">ليل</button><button data-set="light" data-v="1">فجر</button></div>
+<div class="seg" role="group" aria-label="لغة التطبيق"><button data-set="en" data-v="0">عربي</button><button data-set="en" data-v="1">English</button></div>
+<nav aria-label="أقسام الصفحة"><a href="#forced">الفروق</a><a href="#same">المتطابق</a><a href="#todo">الباقي</a></nav>
+</div></div>
+<main>
+<section id="forced" class="wrap">
+<h2>فروق تفرضها Apple</h2>
+<div id="diffs"></div>
+<h3 class="sub">فروق صغيرة لا تحتاج رسمًا</h3>
+<dl class="mini">
+<div><dt>إشعار انتهى وقته</dt><dd>أندرويد يزيله وحده. على آيفون يبقى حتى تفتح التطبيق، فيزيله عندها.</dd></div>
+<div><dt>شكل الإشعار</dt><dd>لا لون ذهبي للإشعار. أيقونة التطبيق ثابتة، والرسمة الصغيرة تكون في الجهة الأخرى.</dd></div>
+<div><dt>نوافذ النظام</dt><dd>طلب الإذن والمشاركة واختيار الوقت تظهر بشكل Apple.</dd></div>
+<div><dt>الرجوع</dt><dd>لا زرّ رجوع في الهاتف نفسه: زرّ الرجوع داخل الشاشة، أو السحب من الحافة.</dd></div>
+<div><dt>إعدادات أندرويد وسامسونج</dt><dd>البطارية، والظهور فوق التطبيقات، وNow Bar، وGood Lock: لا مقابل لها، فلا تظهر.</dd></div>
+<div><dt>إغلاق التطبيق بالسحب</dt><dd>الإشعارات المحفوظة تصل، لكن التجديد في الخلفية يتوقف حتى تفتح التطبيق.</dd></div>
+</dl>
+</section>
+<section id="same" class="wrap">
+<h2>متطابق مع أندرويد</h2>
+<p>هذا هو الشكل المطلوب. ما لم يُبنَ منه بعد مكتوب في آخر الصفحة.</p>
+<p>البطاقات نفسها داخل التطبيق: النصوص والأيقونات والأزرار و«تراجع» مع عدّاده و✕ والأدعية بالتبويبات. اختر بطاقة وجرّبها.</p>
+<div class="chips" id="kinds" role="group" aria-label="نوع البطاقة"></div>
+<div id="stage"></div>
+<div class="frames three" id="screens"></div>
+<p class="note">ومثلها: رحلتي، والبستان، والقصص، والأذكار، والحديث، والقضاء، والقبلة، والتقويم، والسفر، ورمضان، وأيام العذر، والنسخ الاحتياطي، والوضع الأفقي (لم يُبنَ بعد على الهاتفين)، والعربية والإنجليزية، والليل والفجر. الهوامش وحدها تتبع كاميرا آيفون وشريطه السفلي.</p>
+</section>
+<section id="todo" class="wrap">
+<h2>ما لم يكتمل بعد</h2>
+<p>لم يُشغَّل شيء من نسخة آيفون على هاتف حتى الآن.</p>
+<div class="lists">
+<div><h3>ناقص، ولا عذر من Apple</h3><p>يُبنى حتى يطابق أندرويد:</p><ul id="gaps"></ul></div>
+<div><h3>ممكن، ويحتاج تجربة على آيفون</h3><p>إن نجح طابق أندرويد، وإلا انتقل إلى الفروق أعلاه:</p><ul id="tests"></ul></div>
+</div>
+</section>
+</main>
+<script src="dist/engine.js"></script>
+<script src="dist/render.js"></script>
+<script src="dist/texts.js"></script>
+<script src="dist/page.js"></script>
+</body>
+</html>

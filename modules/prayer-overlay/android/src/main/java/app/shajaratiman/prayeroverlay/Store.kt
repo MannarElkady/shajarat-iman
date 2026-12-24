@@ -2,6 +2,8 @@ package app.shajaratiman.prayeroverlay
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -103,9 +105,19 @@ object Store {
 
   fun saveEntriesJson(c: Context, json: String) = prefs(c).edit().putString(ENTRIES, json).apply()
 
+  /** The stored text and what was read from it: a month of entries is read once, not on every call. */
+  private var read: Pair<String, List<Entry>>? = null
+
+  @Synchronized
   fun entries(c: Context): List<Entry> {
-    val arr = JSONArray(prefs(c).getString(ENTRIES, "[]"))
-    return (0 until arr.length()).map { Entry.from(arr.getJSONObject(it)) }
+    val json = prefs(c).getString(ENTRIES, "[]")!!
+    read?.let { if (it.first === json) return it.second }
+    val started = SystemClock.elapsedRealtime()
+    val arr = JSONArray(json)
+    val list = (0 until arr.length()).map { Entry.from(arr.getJSONObject(it)) }
+    Log.d("ShajaratStore", "read ${list.size} entries, ${json.length / 1024} KB in ${SystemClock.elapsedRealtime() - started} ms")
+    read = json to list
+    return list
   }
 
   fun entry(c: Context, id: String): Entry? = entries(c).firstOrNull { it.id == id }

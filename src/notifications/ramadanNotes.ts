@@ -17,7 +17,8 @@ export async function scheduleSuhoor(days: DayTimes[], lang: 'ar' | 'en', paused
   const min = getSuhoorMin();
   const t = i18n.getFixedT(lang);
   await Notifications.setNotificationChannelAsync('suhoor', { name: t('ramadan.suhoorChannel'), importance: IMPORTANCE_DEFAULT });
-  for (const d of days.slice(0, 4)) {
+  // The saved days start last month, so look from now.
+  for (const d of days.filter((d) => d.fajr > now).slice(0, 4)) {
     if (ramadanState(d.date, ctx).phase !== 'ramadan') continue;
     const at = d.fajr - min * 60_000;
     if (at <= now || at > now + 3 * 86_400_000) continue;

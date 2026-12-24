@@ -19,12 +19,12 @@ export type DeviceCalendar = { id: string; title: string; account: string };
 
 /** Asks for the calendar permission (only when the owner turns the feature on). */
 export async function requestCalendar(): Promise<boolean> {
-  if (Platform.OS !== 'android') return false;
+  if (Platform.OS === 'web') return false;
   const r = await Calendar.requestCalendarPermissionsAsync();
   return r.granted;
 }
 export async function hasCalendarPermission(): Promise<boolean> {
-  if (Platform.OS !== 'android') return false;
+  if (Platform.OS === 'web') return false;
   return (await Calendar.getCalendarPermissionsAsync()).granted;
 }
 
@@ -53,7 +53,7 @@ export function syncCalendarBlocks(days: DayTimes[], lang: 'ar' | 'en', now = Da
 
 async function runSync(days: DayTimes[], lang: 'ar' | 'en', now: number) {
   try {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS === 'web') return;
     const s = loadBlocks();
     const written = getSetting<Written>(WRITTEN, {});
     if (!(await hasCalendarPermission())) return;
@@ -97,7 +97,7 @@ export function syncEventDays(lang: 'ar' | 'en', now = Date.now()): Promise<void
 
 async function runEvents(lang: 'ar' | 'en', now: number) {
   try {
-    if (Platform.OS !== 'android' || !(await hasCalendarPermission())) return;
+    if (Platform.OS === 'web' || !(await hasCalendarPermission())) return;
     const map = getSetting<Record<string, string>>(EVENTS, {});
     const calendarId = loadBlocks().calendarId;
     const want = new Map<string, string>();

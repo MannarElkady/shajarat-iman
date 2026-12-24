@@ -129,7 +129,7 @@ export default function IntroScreen() {
 
 const styles = makeStyles(() =>
   StyleSheet.create({
-    body: { flex: 1, paddingHorizontal: 24 },
+    body: { flexGrow: 1, paddingHorizontal: 24 },
     skip: { alignSelf: 'flex-end' },
     labels: { flexDirection: 'row', justifyContent: 'space-between' },
     label: { fontSize: 13, lineHeight: 19.5 },

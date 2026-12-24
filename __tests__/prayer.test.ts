@@ -47,7 +47,7 @@ describe('AlAdhan calendar', () => {
     expect(url).toContain('/calendar/2026/11?');
     expect(url).toContain('method=5');
     expect(url).toContain('school=1');
-    expect(url).toContain('tune=0,2,0,0,0,0,0,-3,0');
+    expect(url).not.toContain('tune='); // the adjustments are added on the phone
     expect(url).toContain('calendarMethod=UAQ');
   });
 

@@ -3,6 +3,7 @@
  * M2 expo-notifications adhan (D57).
  */
 import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 
 import { getSetting } from '@/db/settingsRepo';
 import { DEFAULT_PAUSE_ASK, PAUSE_ASK_KEY, schedulePauseAsk } from '@/features/habit/pauseAsk';
@@ -30,6 +31,7 @@ import { scheduleFastReminders } from './fastNotes';
 import { dailyHadithEntries, dailyHadithPlan, loadDailyRecords, scheduleDailyHadithNotifications } from './dailyHadith';
 import { excusedAskEntries } from './excusedAsk';
 import { fridayHourEntries } from './fridayHour';
+import { scheduleIosPrayers } from './iosPrayer';
 import { getLiveNext, liveNextEntries } from './liveNext';
 import { scheduleSuhoor } from './ramadanNotes';
 import { ADHAN_PREFIX, buildCardPlan, cardKey, jumuahReminders, quranReminders, type PlannedCard } from './schedule';
@@ -89,7 +91,8 @@ export type CardContext = {
  * It reminds and opens the app's list; the native side shows it only for keys still open at that moment.
  */
 function makeUpTexts(c: PlannedCard, ctx: CardContext): Record<string, string> {
-  if (c.kind === 'anchor') return {};
+  // Far ahead, what will still be open then is not known.
+  if (c.kind === 'anchor' || c.far) return {};
   const keys = ctx.missed?.(c.atMs) ?? [];
   if (!keys.length) return {};
   const t = i18n.getFixedT(ctx.lang);
@@ -109,7 +112,7 @@ function makeUpTexts(c: PlannedCard, ctx: CardContext): Record<string, string> {
 
 /** The texts of the story box on the Isha card and of the reminder. */
 function storyTexts(c: PlannedCard, ctx: CardContext): Record<string, string> {
-  const story = c.prayer === 'isha' ? ctx.story?.(c.date) : null;
+  const story = c.prayer === 'isha' && !c.far ? ctx.story?.(c.date) : null;
   if (!story) return {};
   const t = i18n.getFixedT(ctx.lang);
   return {
@@ -179,6 +182,8 @@ export function cardTexts(c: PlannedCard, ctx: CardContext): Record<string, stri
     wuduText: WUDU[lang],
     wuduMeta: `${WUDU.where[lang]} · ${WUDU.source[lang]}`,
     qada: t('card.qada'),
+    // ✕ on the answered card.
+    close: t('common.close'),
     undo: t('card.undo'),
     undoHint: t('card.undoHint', { when: undoWhen(ctx.alerts?.undoSec ?? 10, lang) }),
     undoSec: String(ctx.alerts?.undoSec ?? 10),
@@ -270,7 +275,10 @@ export function toEntry(c: PlannedCard, ctx: CardContext): OverlayEntry {
 
 let cleanedM2 = false;
 
-/** Replace every scheduled card (3 days ahead), skipping answered prayers. */
+/** How far the adhan is planned, so it goes on if the app is not opened and the background job is blocked. */
+const ADHAN_DAYS = 30;
+
+/** Replace every scheduled card (3 days ahead, the adhan alone up to 30), skipping answered prayers. */
 export async function rescheduleCards(days: DayTimes[], logged: Set<string>, ctx: CardContext, now = Date.now()) {
   // One-time cleanup of the M2 expo-notifications adhan (D57).
   if (!cleanedM2) {
@@ -292,6 +300,7 @@ export async function rescheduleCards(days: DayTimes[], logged: Set<string>, ctx
   await scheduleSuhoor(days, ctx.lang, !!ctx.paused, now).catch(() => undefined);
   await scheduleFastReminders(ctx.lang, !!ctx.paused, now).catch(() => undefined);
   // Paused: only the daily question remains (no prayer, azkar or hadith cards).
+  if (ctx.paused && Platform.OS === 'ios') await scheduleIosPrayers([], ctx.lang).catch(() => undefined);
   if (ctx.paused)
     return PrayerOverlay.schedule(themed(excusedAskEntries(now, true, ctx.lang, getSetting<string>(PAUSE_ASK_KEY, DEFAULT_PAUSE_ASK))), i18n.getFixedT(ctx.lang)('card.channel'));
   const anchorTimes = Object.fromEntries((ctx.anchors ?? []).map((a) => [a.prayer, a.time]));
@@ -302,10 +311,16 @@ export async function rescheduleCards(days: DayTimes[], logged: Set<string>, ctx
     anchorTimes,
     jumuahTime: ctx.jumuahTime,
     alerts: alerts ? (p) => alertsFor(alerts, p) : undefined,
+    quietDays: ADHAN_DAYS,
   });
   const reminders = quranReminders(now, days, ctx.quranOffsetMin ?? 20, logged).filter((c) => ctx.story?.(c.date));
   const nafl = naflCards(now, days, ctx.sunnah ?? [], logged).map((c) => toNaflEntry(c, ctx));
   const azkar = azkarEntries(now, days, ctx.lang, ctx.azkar ?? DEFAULT_AZKAR, ctx.tasbeeh ?? DEFAULT_TASBEEH);
+  // iPhone: the same plan as notifications, after all the others so it takes only the places they leave.
+  if (Platform.OS === 'ios') {
+    const friday = fridayHourEntries(now, days, loadReminders().fridayHour, ctx.lang, ctx.digits);
+    await scheduleIosPrayers([...[...plan, ...reminders].map((c) => toEntry(c, ctx)), ...nafl, ...azkar, ...friday], ctx.lang, !!ctx.sound?.onSilent);
+  }
   const mute = muteEntries(now, days, getMute(), 3, ctx.lang === 'ar');
   const friday = fridayHourEntries(now, days, loadReminders().fridayHour, ctx.lang, ctx.digits);
   const live = liveNextEntries(now, days, getLiveNext(), ctx.lang, ctx.digits);
@@ -338,6 +353,7 @@ export function previewCard(prayer: Prayer, kind: PlannedCard['kind'], date: str
   const c: PlannedCard = { id: `preview|${kind}`, key: `${date}|${prayer}`, date, prayer, kind, atMs: now, windowEndMs: now + 3_600_000 };
   const entry = toEntry(c, ctx);
   // A key that was never prayed forces the comeback variant.
-  if (comeback) entry.s.prevKey = 'preview|never';
+  // Otherwise the plain card, whatever was missed before.
+  entry.s.prevKey = comeback ? 'preview|never' : '';
   PrayerOverlay.preview(entry);
 }

@@ -149,37 +149,54 @@ object Fallback {
 
   /**
    * The always-on display (design 44): the next prayer as an Android 16 Live Update — a silent, ongoing notification that the
-   * phone promotes to the always-on display, the lock screen and a status-bar chip, with a countdown the system draws. It is
-   * replaced by the next one at each prayer time and disappears by itself at the prayer. Older Android shows it as a quiet
+   * phone promotes to the always-on display, the lock screen and a status-bar chip. It is posted 30 minutes before the prayer
+   * and disappears by itself at it. There is no chronometer on purpose: from `when` alone the system writes the time left in
+   * minutes. Older Android shows it as a quiet
    * ongoing notification.
    */
   fun postLive(c: Context, e: Entry) {
+    val left = e.windowEndMs - System.currentTimeMillis()
+    if (left <= 0) return
+    // The phone's language, not the app's; the app's when the phone speaks neither.
+    val lang = android.content.res.Resources.getSystem().configuration.locales[0].language
+    fun say(key: String) = e.str("${key}_$lang").ifEmpty { e.str("${key}_${if (e.rtl) "ar" else "en"}") }
+    // «أقل من ٢٠ دقيقة»: true until the next step, even if the phone delays that alarm.
+    val step = LIVE_STEPS.last { left <= it * 60_000L || it == LIVE_STEPS.first() }
+    LIVE_STEPS.firstOrNull { it < step }?.let { Scheduler.fireAt(c, e.id, e.windowEndMs - it * 60_000L) }
+    val (icon, hex) = LIVE_LOOK[e.prayer] ?: Pair(R.drawable.ic_live_tree, "#F0CF85")
+    val color = rgbaRaw(hex)
     val nm = c.getSystemService(NotificationManager::class.java)
     nm.createNotificationChannel(
-      NotificationChannel(LIVE_CHANNEL, e.str("channelName").ifEmpty { "Next prayer" }, NotificationManager.IMPORTANCE_DEFAULT).apply {
+      NotificationChannel(LIVE_CHANNEL, say("channelName").ifEmpty { "Next prayer" }, NotificationManager.IMPORTANCE_DEFAULT).apply {
         setSound(null, null)
         enableVibration(false)
         setShowBadge(false)
       },
     )
-    val left = e.windowEndMs - System.currentTimeMillis()
-    if (left <= 0) return
     val launch = c.packageManager.getLaunchIntentForPackage(c.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val b = NotificationCompat.Builder(c, LIVE_CHANNEL)
-      .setSmallIcon(R.drawable.ic_live_tree)
-      .setContentTitle(e.str("title"))
-      .setContentText(e.str("body"))
-      .setColor(rgbaRaw("#F0CF85"))
+      .setSmallIcon(icon)
+      .setContentTitle(say("title"))
+      .setContentText(say("left$step"))
+      .setColor(color)
+      // Opened: a leaf on the last half hour, in three parts of ten minutes.
+      .setStyle(
+        NotificationCompat.ProgressStyle()
+          .setProgressSegments(List(3) { NotificationCompat.ProgressStyle.Segment(10).setColor(color) })
+          .setProgressTrackerIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(leafBadge(c, color)))
+          .setProgress((LIVE_STEPS.first() - (left / 60_000L).toInt()).coerceIn(0, LIVE_STEPS.first())),
+      )
       .setCategory(NotificationCompat.CATEGORY_REMINDER)
       .setOngoing(true)
       .setOnlyAlertOnce(true)
       .setShowWhen(true)
       .setWhen(e.windowEndMs)
-      .setUsesChronometer(true)
-      .setChronometerCountDown(true)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setRequestPromotedOngoing(true)
       .setTimeoutAfter(left)
+      // One UI only shows apps on Samsung's own list; this field asks it to show a Live Update from any app. Do not add
+      // `android.ongoingActivityNoti.style`: it sends the notification back through that list.
+      .addExtras(android.os.Bundle().apply { putBoolean("android.ongoingActivityNoti.automation", true) })
     if (launch != null) {
       b.setContentIntent(PendingIntent.getActivity(c, LIVE_ID, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
     }
@@ -190,6 +207,43 @@ object Fallback {
         Log.i("ShajaratLive", "promotable=${n.hasPromotableCharacteristics()} allowed=${nm.canPostPromotedNotifications()} promotedFlag=${(n.flags and android.app.Notification.FLAG_PROMOTED_ONGOING) != 0}")
       }
     }
+  }
+
+  /** The leaf on a disc of the prayer's colour with a dark edge: clear on a light card and on a dark one. */
+  private fun leafBadge(c: Context, color: Int): android.graphics.Bitmap {
+    val size = 96
+    val out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(out)
+    val dark = rgbaRaw("#10201B")
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    p.color = dark
+    canvas.drawCircle(48f, 48f, 48f, p)
+    p.color = color
+    canvas.drawCircle(48f, 48f, 43f, p)
+    androidx.core.content.ContextCompat.getDrawable(c, R.drawable.ic_live_leaf)?.mutate()?.apply {
+      setTint(dark)
+      setBounds(20, 20, 76, 76)
+      draw(canvas)
+    }
+    return out
+  }
+
+  /** Minutes before the prayer at which the second line changes. */
+  private val LIVE_STEPS = listOf(30, 20, 10, 5)
+
+  /** Each prayer's sign and the colour of its sky. */
+  private val LIVE_LOOK = mapOf(
+    "fajr" to Pair(R.drawable.ic_live_fajr, "#B9C4F5"),
+    "dhuhr" to Pair(R.drawable.ic_live_dhuhr, "#F7DE9A"),
+    "asr" to Pair(R.drawable.ic_live_asr, "#F2B978"),
+    "maghrib" to Pair(R.drawable.ic_live_maghrib, "#F4B6A8"),
+    "isha" to Pair(R.drawable.ic_live_isha, "#9FC3F0"),
+  )
+
+  /** The person swiped it away: its next step must not bring it back. */
+  fun liveDismissed(c: Context, e: Entry): Boolean {
+    if (!Scheduler.canExact(c) || System.currentTimeMillis() - e.atMs < 9.5 * 60_000L) return false // the first showing, perhaps late
+    return c.getSystemService(NotificationManager::class.java).activeNotifications.none { it.id == LIVE_ID }
   }
 
   /** Android 16+: can this app's notifications be promoted (the person may turn Live Updates off per app)? */

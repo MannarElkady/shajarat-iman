@@ -58,6 +58,12 @@ export function ingestAnswers(answers: Answer[]) {
   }
 }
 
+/** «تراجع» on the in-app card: the answer and the make-up it may have opened are taken back. */
+export function undoAnswer(date: string, prayer: string) {
+  removeAnswerRow(date, prayer);
+  db.delete(qadaTask).where(and(eq(qadaTask.date, date), eq(qadaTask.prayer, prayer))).run();
+}
+
 /** Undo of an app-recorded nafl (no qada task involved). */
 export function removeAnswerRow(date: string, prayer: string) {
   db.delete(prayerLog).where(and(eq(prayerLog.date, date), eq(prayerLog.prayer, prayer))).run();

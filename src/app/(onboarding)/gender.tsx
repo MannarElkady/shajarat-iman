@@ -98,7 +98,7 @@ export default function GenderScreen() {
 
 const styles = makeStyles(() =>
   StyleSheet.create({
-    body: { flex: 1, paddingHorizontal: 24 },
+    body: { flexGrow: 1, paddingHorizontal: 24 },
     skip: { alignSelf: 'flex-end' },
     title: {
       marginTop: 96,

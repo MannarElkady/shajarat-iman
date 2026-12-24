@@ -36,6 +36,8 @@ export type WidgetData = {
   labels: {
     after: string;
     open: string;
+    /** The saved days ran out: open the app to get new times. */
+    stale: string;
     target: string;
     /** «الصلاة القادمة», on the lock screen. */
     next: string;
@@ -61,9 +63,12 @@ type Input = {
   labels: WidgetData['labels'];
 };
 
-/** Today and the next two days (enough for «الفجر غدًا» and a missed open). */
+/** How far the widgets can go on without the app being opened. */
+export const WIDGET_DAYS = 30;
+
+/** Today and the days after it, as many as are saved up to `WIDGET_DAYS`. */
 export function buildWidgetData(i: Input): WidgetData {
-  const days = i.days.filter((d) => d.date >= i.today).slice(0, 3);
+  const days = i.days.filter((d) => d.date >= i.today).slice(0, WIDGET_DAYS);
   return {
     rtl: i.rtl,
     digits: i.digits,

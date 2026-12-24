@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { keptAnswers } from '@/notifications/iosPrayer';
 import { PrayerOverlay } from '../../modules/prayer-overlay';
 import { getSetting, setSetting } from '@/db/settingsRepo';
 import type { Anchor } from '@/features/habit/anchors';
@@ -77,6 +78,7 @@ export const useHabitStore = create<HabitState>((set) => ({
 
   sync: (days, now = Date.now()) => {
     ingestAnswers(PrayerOverlay.drainAnswers());
+    ingestAnswers(keptAnswers());
     for (const key of PrayerOverlay.drainAzkar()) {
       const [date, time] = key.split('|');
       if (time === 'morning' || time === 'evening') recordAzkarDone(date, time);

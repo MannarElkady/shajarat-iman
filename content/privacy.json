@@ -3,7 +3,7 @@
   "note": "Plain facts about the app's data. Must be checked by Legal / the Data Privacy Officer before publishing (D96).",
   "ar": {
     "title": "سياسة الخصوصية",
-    "updated": "آخر تحديث: ٨ ديسمبر ٢٠٢٦",
+    "updated": "آخر تحديث: ٢٤ ديسمبر ٢٠٢٦",
     "sections": [
       {
         "h": "باختصار",
@@ -14,7 +14,7 @@
       {
         "h": "ما يبقى على جهازك فقط",
         "p": [
-          "صلواتك المسجّلة، والقضاء، وخطتك ومواعيدك، وما قرأته من القرآن والقصص، وإعداداتك. لا نرسلها إلى أي مكان، ولا نملك خادمًا يستقبلها."
+          "صلواتك المسجّلة، والقضاء، وخطتك ومواعيدك، وما قرأته من القرآن والقصص، وإعداداتك. لا نرسلها إلى أي مكان، ولا نملك خادمًا يستقبلها. ولا تدخل في نسخة الهاتف السحابية: النسخ التلقائي من أندرويد إلى Google متوقف لهذا التطبيق، وعلى آيفون تُستثنى قاعدة بيانات التطبيق من نسخة iCloud. إن غيّرت هاتفك أو فقدته فلا يعيدها إلا ملف نسخة احتياطية حفظته بنفسك."
         ]
       },
       {
@@ -29,13 +29,13 @@
       {
         "h": "الأذونات",
         "p": [
-          "الموقع (أثناء الاستخدام فقط، لا في الخلفية)، والإشعارات، والمنبّهات الدقيقة، والظهور فوق التطبيقات لبطاقة الصلاة."
+          "الموقع (أثناء الاستخدام فقط، لا في الخلفية)، والإشعارات. وعلى أندرويد أيضًا المنبّهات الدقيقة، والظهور فوق التطبيقات لبطاقة الصلاة. وعلى آيفون أيضًا المنبّهات للأذان الكامل."
         ]
       },
       {
         "h": "النسخة الاحتياطية (اختيارية)",
         "p": [
-          "عند الضغط على «احفظ نسخة» ينشئ التطبيق ملفًا واحدًا على هاتفك فيه صلواتك وقصصك وثمارك وإعداداتك، ويفتح قائمة المشاركة في أندرويد لتحفظه حيث تشاء. لا يرسل التطبيق الملف إلى أي خادم ولا نراه نحن؛ أنت وحدك تقرر أين يُحفظ."
+          "عند الضغط على «احفظ نسخة» ينشئ التطبيق ملفًا واحدًا على هاتفك فيه صلواتك وقصصك وثمارك وإعداداتك، ويفتح قائمة المشاركة في الهاتف لتحفظه حيث تشاء. لا يرسل التطبيق الملف إلى أي خادم ولا نراه نحن؛ أنت وحدك تقرر أين يُحفظ."
         ]
       },
       {
@@ -66,7 +66,7 @@
   },
   "en": {
     "title": "Privacy policy",
-    "updated": "Last updated: 8 December 2026",
+    "updated": "Last updated: 24 December 2026",
     "sections": [
       {
         "h": "In short",
@@ -77,7 +77,7 @@
       {
         "h": "Stays on your device only",
         "p": [
-          "Your recorded prayers, make-ups, plan and times, what you read of the Quran and the stories, and your settings. We send them nowhere and have no server to receive them."
+          "Your recorded prayers, make-ups, plan and times, what you read of the Quran and the stories, and your settings. We send them nowhere and have no server to receive them. They are also left out of the phone's own cloud copy: Android's automatic backup to Google is turned off for the app, and on iPhone the app's database is excluded from iCloud backup. If you change or lose your phone, only a backup file you saved yourself brings them back."
         ]
       },
       {
@@ -92,13 +92,13 @@
       {
         "h": "Permissions",
         "p": [
-          "Location (only while in use, never in the background), notifications, exact alarms, and display over other apps for the prayer card."
+          "Location (only while in use, never in the background) and notifications. On Android also exact alarms, and display over other apps for the prayer card. On iPhone also alarms, for the full adhan."
         ]
       },
       {
         "h": "Backup (optional)",
         "p": [
-          "When you tap \"Save a backup\" the app creates one file on your phone with your prayers, stories, fruit and settings, and opens Android's share sheet so you keep it wherever you choose. The app sends the file to no server and we never see it; only you decide where it is saved."
+          "When you tap \"Save a backup\" the app creates one file on your phone with your prayers, stories, fruit and settings, and opens the phone's share sheet so you keep it wherever you choose. The app sends the file to no server and we never see it; only you decide where it is saved."
         ]
       },
       {

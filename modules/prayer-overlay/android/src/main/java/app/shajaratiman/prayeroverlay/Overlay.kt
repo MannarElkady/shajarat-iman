@@ -1,6 +1,8 @@
 package app.shajaratiman.prayeroverlay
 
 import android.annotation.SuppressLint
+import android.content.ComponentCallbacks
+import android.content.res.Configuration
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -34,7 +36,11 @@ import org.json.JSONObject
 object Overlay {
   private var scrim: View? = null
   private var card: View? = null
-  private var current: Entry? = null
+  private var state: CardState? = null
+  private val current get() = state?.e
+  private var rotation: ComponentCallbacks? = null
+  private var bodyScroll: android.widget.ScrollView? = null
+  private var hideUndo: (() -> Unit)? = null
   private val main = Handler(Looper.getMainLooper())
   private var closeTask: Runnable? = null
   private var undoTask: Runnable? = null
@@ -54,33 +60,173 @@ object Overlay {
   private var whisperView: View? = null
   private var whisperTask: Runnable? = null
 
+  /** What the card on screen is showing. A rotation rebuilds the views from this, so nothing is lost or recorded twice. */
+  private class CardState(val e: Entry, var playing: Boolean, val comeback: Boolean) {
+    var tab = 0
+    var scrollY = 0
+    var answered: String? = null
+    var answeredComeback = false
+    var undoMs = 0L
+    var undoEndsAt = 0L
+    val ticked = mutableListOf<String>()
+    var counts: IntArray? = null
+    var azkarRecorded = false
+  }
+
+  /** The pieces of one card; [frame] lays them out, upright or sideways. [buttons] sit side by side upright: gold first. */
+  private class Parts(
+    val header: View,
+    val body: List<View>,
+    val buttons: List<View> = emptyList(),
+    val under: List<View> = emptyList(),
+    val kind: Int = 0,
+    val warm: Boolean = false,
+  )
+
   fun show(c: Context, e: Entry, playing: Boolean = false) {
     if (!Settings.canDrawOverlays(c)) return
+    val app = c.applicationContext
     main.post {
-      removeNow(c) // never stack: only the most recent prayer card is shown
-      removeWhisper(c) // the tasbeeh line never sits over a prayer card
-      Theme.apply(c, e.s.optString("theme"))
-      val wm = c.getSystemService(WindowManager::class.java)
-      val ui = Ui(c, e.rtl)
+      removeNow(app) // never stack: only the most recent prayer card is shown
+      removeWhisper(app) // the tasbeeh line never sits over a prayer card
+      Theme.apply(app, e.s.optString("theme"))
+      val wm = app.getSystemService(WindowManager::class.java)
       // 1) Dim layer: not touchable, alpha ≤ 0.8 so Android lets touches pass through (Android 12+).
-      val dim = View(c).apply { background = ui.scrimDrawable() }
+      val dim = View(app)
       wm.addView(dim, scrimParams())
       scrim = dim
       // 2) The card.
-      val root = FrameLayout(c)
-      root.setPadding(ui.dp(12), 0, ui.dp(12), ui.dp(26) + navBar(c))
-      root.addView(buildCard(c, ui, e, playing), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-      wm.addView(root, cardParams(c))
+      val root = FrameLayout(app)
+      wm.addView(root, cardParams(app))
       card = root
-      current = e
+      state = CardState(e, playing, e.kind == "adhan" && e.isComeback(app))
+      render(app)
+      // Turning the phone rebuilds the same card in the new shape.
+      val turned = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+          main.post { render(app) }
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() {}
+      }
+      app.registerComponentCallbacks(turned)
+      rotation = turned
       // Locking or unlocking never closes the card; the end of the prayer's time does.
       val left = e.windowEndMs - System.currentTimeMillis()
       if (left > 0) {
-        val expire = Runnable { removeNow(c) }
+        val expire = Runnable { removeNow(app) }
         expiryTask = expire
         main.postDelayed(expire, left)
       }
     }
+  }
+
+  /** Builds (or rebuilds) the card from its state. Records nothing. */
+  private fun render(c: Context) {
+    val root = card as? FrameLayout ?: return
+    val s = state ?: return
+    bodyScroll?.let { s.scrollY = it.scrollY }
+    quietViews()
+    Theme.apply(c, s.e.s.optString("theme"))
+    val ui = Ui(c, s.e.rtl)
+    scrim?.background = ui.scrimDrawable()
+    val side = isSideways(c)
+    // Sideways the window already sits above the navigation bar.
+    val bottom = if (side) ui.dp(14) else ui.dp(26) + navBar(c)
+    root.removeAllViews()
+    root.setPadding(ui.dp(12), 0, ui.dp(12), bottom)
+    root.addView(frame(c, ui, s, parts(c, ui, s), side, bottom), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    c.getSystemService(WindowManager::class.java).updateViewLayout(root, cardParams(c))
+  }
+
+  private fun isSideways(c: Context) = c.resources.displayMetrics.let { it.widthPixels > it.heightPixels }
+
+  /**
+   * One frame for every card: the header and the buttons stay, only the middle scrolls, and the card is never taller than
+   * the screen. Sideways the words are on one side and the answers on the other.
+   */
+  private fun frame(c: Context, ui: Ui, s: CardState, p: Parts, side: Boolean, bottom: Int): View {
+    val sbId = c.resources.getIdentifier("status_bar_height", "dimen", "android")
+    val statusBar = if (sbId > 0) c.resources.getDimensionPixelSize(sbId) else ui.dp(24)
+    val maxH = c.resources.displayMetrics.heightPixels - statusBar - bottom - ui.dp(8)
+    val frame = object : FrameLayout(c) {
+      // Never taller than the screen, nor than the room the window really has.
+      override fun onMeasure(w: Int, h: Int) {
+        val room = if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) maxH else minOf(maxH, MeasureSpec.getSize(h))
+        super.onMeasure(w, MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST))
+      }
+    }
+    frame.background = if (p.warm) ui.comebackDrawable() else ui.cardDrawable()
+    frame.clipToOutline = true
+    frame.layoutDirection = if (ui.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+    val artW = if (side) ui.dp(250) else ViewGroup.LayoutParams.MATCH_PARENT
+    val artH = ui.dp(if (side) 81 else 118)
+    frame.addView(branchBox(c, ui, p.kind, artH), FrameLayout.LayoutParams(artW, artH, Gravity.TOP or Gravity.END))
+
+    val list = ui.column(gap = 10).apply { setPadding(ui.dp(18), ui.dp(12), ui.dp(18), ui.dp(if (side) 16 else 12)) }
+    p.body.forEach { list.addView(it, it.layoutParams ?: LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+    val scroll = android.widget.ScrollView(c).apply {
+      isVerticalScrollBarEnabled = false
+      overScrollMode = View.OVER_SCROLL_NEVER
+      isVerticalFadingEdgeEnabled = true
+      setFadingEdgeLength(ui.dp(14))
+      addView(list)
+    }
+    bodyScroll = scroll
+    if (s.scrollY > 0) scroll.post { scroll.scrollTo(0, s.scrollY) }
+
+    val words = ui.column(gap = 0)
+    p.header.setPadding(ui.dp(18), ui.dp(if (side) 16 else BRANCH_TOP), ui.dp(18), 0)
+    // The adhan rings grow past the header.
+    words.clipChildren = false
+    (p.header as? ViewGroup)?.clipToPadding = false
+    words.addView(p.header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    // Its own holder keeps the scrolled words inside their room (the column above does not clip).
+    words.addView(FrameLayout(c).apply { addView(scroll) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+    val foot = ui.column(gap = 10)
+    if (side) {
+      p.buttons.forEach { foot.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+    } else if (p.buttons.isNotEmpty()) {
+      val row = ui.row(gap = 10)
+      p.buttons.forEachIndexed { i, b -> row.addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, if (i == 0) 1.2f else 1f)) }
+      foot.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+    p.under.forEach { foot.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+
+    if (side) {
+      val row = ui.row(gap = 0).apply {
+        gravity = Gravity.TOP
+        dividerDrawable = GradientDrawable().apply { setColor(rgba("#A9B5AE", 0.16f)); setSize(ui.dp(1), 0) }
+      }
+      row.clipChildren = false
+      row.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+      foot.setPadding(ui.dp(16), ui.dp(84), ui.dp(16), ui.dp(16))
+      val answers = android.widget.ScrollView(c).apply {
+        isVerticalScrollBarEnabled = false
+        overScrollMode = View.OVER_SCROLL_NEVER
+        addView(foot)
+      }
+      // Its own height (so the card grows to fit it), sitting at the bottom when the words are taller.
+      row.addView(answers, LinearLayout.LayoutParams(ui.dp(250), ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.BOTTOM })
+      frame.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    } else {
+      if (foot.childCount > 0) {
+        foot.setPadding(ui.dp(18), 0, ui.dp(18), ui.dp(16))
+        words.addView(foot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+      }
+      frame.addView(words, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    // Once answered: ✕ closes at once, ends the time to undo and keeps the answer.
+    if (s.answered != null) {
+      frame.addView(ui.shutButton(s.e.str("close")) { dismiss(c) }, FrameLayout.LayoutParams(ui.dp(44), ui.dp(44), Gravity.TOP or Gravity.END).apply {
+        topMargin = ui.dp(8)
+        marginEnd = ui.dp(8)
+      })
+    }
+    return frame
   }
 
   /** «سأصلي الآن»: the card closes and the adhan stops too (owner, D104). */
@@ -90,24 +236,13 @@ object Overlay {
     dismiss(c)
   }
 
-  /** The branch box: 118 dp tall so the drawing is whole, fading softly into the card at its bottom (D104). */
-  private fun branchBox(c: Context, ui: Ui, kind: Int = 0): FrameLayout {
+  /** The branch box: the drawing is whole, fading softly into the card at its bottom (D104). */
+  private fun branchBox(c: Context, ui: Ui, kind: Int, height: Int): FrameLayout {
     val box = FrameLayout(c)
-    box.tag = "branch"
     // The branch dissolves into the card body (D148): the art itself fades out (alpha mask), so there is no cut edge
     // and no colour seam, whatever the card's colour is.
-    box.addView(ArtView(c, 366f, 118f, Arts.branch(kind), fadeFrom = 0.62f), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(118)))
+    box.addView(ArtView(c, 366f, 118f, Arts.branch(kind), fadeFrom = 0.62f), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height))
     return box
-  }
-
-  /** The card's branch on top of any card (owner, D104): the same art, with room so it never covers the title. */
-  private fun branched(c: Context, ui: Ui, col: LinearLayout, bg: android.graphics.drawable.Drawable, kind: Int = 0): FrameLayout {
-    val frame = FrameLayout(c).apply { background = bg; clipToOutline = true }
-    frame.addView(branchBox(c, ui, kind), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(118)))
-    col.background = null
-    col.setPadding(ui.dp(18), ui.dp(BRANCH_TOP), ui.dp(18), ui.dp(18))
-    frame.addView(col)
-    return frame
   }
 
   /** Close the card if it is the one for this prayer (answered elsewhere). */
@@ -120,6 +255,15 @@ object Overlay {
     if (Looper.myLooper() == Looper.getMainLooper()) removeNow(c) else main.post { removeNow(c) }
   }
 
+  /** What belongs to the views only: stopped before they are replaced or removed. */
+  private fun quietViews() {
+    AdhanPlaybackService.listener = null
+    rings.forEach { it.cancel() }
+    rings.clear()
+    hideUndo = null
+    bodyScroll = null
+  }
+
   private fun removeNow(c: Context) {
     closeTask?.let { main.removeCallbacks(it) }
     closeTask = null
@@ -127,15 +271,15 @@ object Overlay {
     undoTask = null
     expiryTask?.let { main.removeCallbacks(it) }
     expiryTask = null
-    AdhanPlaybackService.listener = null
-    rings.forEach { it.cancel() }
-    rings.clear()
+    rotation?.let { c.applicationContext.unregisterComponentCallbacks(it) }
+    rotation = null
+    quietViews()
     val wm = c.getSystemService(WindowManager::class.java)
     card?.let { runCatching { wm.removeView(it) } }
     scrim?.let { runCatching { wm.removeView(it) } }
     card = null
     scrim = null
-    current = null
+    state = null
   }
 
   private fun scrimParams() = WindowManager.LayoutParams(
@@ -147,9 +291,10 @@ object Overlay {
     PixelFormat.TRANSLUCENT,
   ).apply { alpha = 0.8f }
 
-  /** On a tablet the card stays 560 dp wide, centred at the bottom (M6). */
+  /** On a wide screen the card stays 560 dp wide (720 dp sideways), centred at the bottom (M6). */
   private fun cardWidth(c: Context): Int {
-    val max = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 584f, c.resources.displayMetrics).toInt() // 560 + the 12 dp side padding
+    val dp = if (isSideways(c)) 744f else 584f // the card + the 12 dp side padding
+    val max = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, c.resources.displayMetrics).toInt()
     return if (c.resources.displayMetrics.widthPixels > max) max else WindowManager.LayoutParams.MATCH_PARENT
   }
 
@@ -169,13 +314,13 @@ object Overlay {
 
   // ---------------------------------------------------------------- cards
 
-  private fun buildCard(c: Context, ui: Ui, e: Entry, playing: Boolean): View = when (e.kind) {
-    "followup" -> followUpCard(c, ui, e)
-    "anchor", "nafl" -> anchorCard(c, ui, e)
-    "azkar" -> azkarCard(c, ui, e)
-    "excused" -> excusedCard(c, ui, e)
-    "hadith" -> hadithCard(c, ui, e)
-    else -> if (e.kind == "adhan" && e.isComeback(c)) comebackCard(c, ui, e, playing) else adhanCard(c, ui, e, playing)
+  private fun parts(c: Context, ui: Ui, s: CardState): Parts = if (s.answered != null) answeredParts(c, ui, s) else when (s.e.kind) {
+    "followup" -> followUpParts(c, ui, s)
+    "anchor", "nafl" -> anchorParts(c, ui, s)
+    "azkar" -> azkarParts(c, ui, s)
+    "excused" -> excusedParts(c, ui, s.e)
+    "hadith" -> hadithParts(c, ui, s.e)
+    else -> if (s.comeback) comebackParts(c, ui, s) else adhanParts(c, ui, s)
   }
 
   /** The make-up reminder strip (D-QadaClock): «فاتتك العصر · اقضِها في التطبيق» + «افتح القضاء». It only reminds. */
@@ -187,7 +332,13 @@ object Overlay {
       minimumHeight = ui.dp(48)
       gravity = Gravity.CENTER_VERTICAL
     }
-    row.addView(ui.text(line, 14f, "#EADBB6", lineHeight = 1.4f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    // Sideways the column is narrow: the words over the button.
+    val stacked = isSideways(c)
+    if (stacked) {
+      row.orientation = LinearLayout.VERTICAL
+      row.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
+    }
+    row.addView(ui.text(line, 14f, "#EADBB6", lineHeight = 1.4f), if (stacked) LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) else LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     val go = TextView(c).apply {
       text = e.str("makeUpOpen")
       setTextColor(rgba("#F0CF85"))
@@ -201,47 +352,51 @@ object Overlay {
         dismiss(c)
       }
     }
-    row.addView(go, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(34)))
+    row.addView(go, LinearLayout.LayoutParams(if (stacked) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(34)))
     return row
   }
 
-  /** D-Comeback: the next adhan after a missed one. Gold-lit, with the verse from Hud 114. */
-  private fun comebackCard(c: Context, ui: Ui, e: Entry, playing: Boolean): View {
-    val col = ui.column(gap = 14).apply {
-      background = ui.comebackDrawable()
-      setPadding(ui.dp(18), ui.dp(20), ui.dp(18), ui.dp(18))
-    }
+  /** The header of a card: a round picture, the small line over the title, and the title. */
+  private fun header(ui: Ui, icon: View, over: String, title: String, overColor: String = "#F0CF85"): LinearLayout {
     val header = ui.row(gap = 12)
-    header.addView(ui.medallion(Arts.comeback(), 54f), LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+    header.addView(icon, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
     val titles = ui.column(gap = 0)
-    titles.addView(ui.text(e.str("comebackEyebrow"), 13f, "#F0CF85"))
-    titles.addView(ui.text(e.str("comebackTitle"), 21f, "#F6F3EA", bold = true))
+    titles.addView(ui.text(over, 13f, overColor))
+    titles.addView(ui.text(title, 21f, "#F6F3EA", bold = true))
     header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    // No ✕ (owner, D104): «إيقاف» while the adhan plays, then nothing; the answers close the card.
-    val stop = ui.stopButton(e.str("stop")) { AdhanPlaybackService.stop(c) }
-    if (playing) header.addView(stop)
-    col.addView(header)
-    if (playing) {
+    return header
+  }
+
+  private fun lineIcon(c: Context, ui: Ui, art: List<Op>) = FrameLayout(c).apply {
+    background = ui.iconCircle()
+    addView(ArtView(c, 24f, 24f, art), FrameLayout.LayoutParams(ui.dp(24), ui.dp(24), Gravity.CENTER))
+  }
+
+  private fun centred(ui: Ui, s: String, sp: Float, color: String) =
+    ui.text(s, sp, color, lineHeight = 1.7f).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER }
+
+  /** D-Comeback: the next adhan after a missed one. Gold-lit, with the verse from Hud 114. */
+  private fun comebackParts(c: Context, ui: Ui, s: CardState): Parts {
+    val e = s.e
+    val head = header(ui, ui.medallion(Arts.comeback(), 54f), e.str("comebackEyebrow"), e.str("comebackTitle"))
+    // «إيقاف» while the adhan plays, then nothing; the answers close the card.
+    if (s.playing) {
+      val stop = ui.stopButton(e.str("stop")) { AdhanPlaybackService.stop(c) }
+      head.addView(stop)
       AdhanPlaybackService.listener = { isPlaying, _ ->
-        if (!isPlaying) main.post { header.removeView(stop) }
+        if (!isPlaying) main.post { s.playing = false; head.removeView(stop) }
       }
     }
-    col.addView(ui.text(e.str("comebackBody"), 16f, "#DCE3DE", lineHeight = 1.7f))
-    wudu(c, ui, e)?.let { col.addView(it) }
-    val buttons = ui.row(gap = 10)
-    buttons.addView(
-      ui.goldButton(e.str("prayed"), 56) {
-        AdhanPlaybackService.listener = null
-        AdhanPlaybackService.stop(c)
-        answered(c, e, e.prayedStatus, col, ui)
-      },
-      LinearLayout.LayoutParams(0, ui.dp(56), 1.2f),
-    )
-    buttons.addView(ui.glassButton(e.str("later"), 56) { later(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1f))
-    col.addView(buttons)
-    col.addView(ui.text(e.str("comebackFooter"), 13f, "#C3CEC8", lineHeight = 1.7f).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER })
-    makeUpStrip(c, ui, e)?.let { col.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
-    return branched(c, ui, col, ui.comebackDrawable(), kind = 1)
+    val body = mutableListOf<View>(ui.text(e.str("comebackBody"), 16f, "#DCE3DE", lineHeight = 1.7f))
+    duas(c, ui, s, listOfNotNull(wudu(e)))?.let { body.add(it.first) }
+    body.add(centred(ui, e.str("comebackFooter"), 13f, "#C3CEC8"))
+    val prayed = ui.goldButton(e.str("prayed"), 56) {
+      AdhanPlaybackService.listener = null
+      AdhanPlaybackService.stop(c)
+      answered(c, e.prayedStatus)
+    }
+    val later = ui.glassButton(e.str("later"), 56) { later(c) }
+    return Parts(head, body, listOf(prayed, later), listOfNotNull(makeUpStrip(c, ui, e)), kind = 1, warm = true)
   }
 
   /** D-Sunnah: «والسنة الراتبة؟ ✓» under the answered card, only for unlocked sunnah. */
@@ -258,13 +413,17 @@ object Overlay {
     texts.addView(line)
     row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     val button = ui.sunnahButton(e.str("sunnahA11y"))
+    fun done() {
+      line.text = e.str("sunnahDone")
+      button.alpha = 0.45f
+      button.isEnabled = false
+    }
+    if (key in ticked) done()
     button.setOnClickListener {
       if (key !in ticked) {
         ticked.add(key)
         Answers.sunnah(c, e, key)
-        line.text = e.str("sunnahDone")
-        button.alpha = 0.45f
-        button.isEnabled = false
+        done()
       }
     }
     row.addView(button, LinearLayout.LayoutParams(ui.dp(56), ui.dp(46)))
@@ -272,15 +431,11 @@ object Overlay {
   }
 
   /** D-Overlay: the adhan card (and the re-ask card, with its own eyebrow). */
-  private fun adhanCard(c: Context, ui: Ui, e: Entry, playing: Boolean): View {
-    val frame = FrameLayout(c).apply { background = ui.cardDrawable(); clipToOutline = true }
-    val branch = branchBox(c, ui)
-    frame.addView(branch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(118)))
-    val col = ui.column(gap = 12).apply { setPadding(ui.dp(18), ui.dp(BRANCH_TOP), ui.dp(18), ui.dp(14)) }
-    frame.addView(col)
+  private fun adhanParts(c: Context, ui: Ui, s: CardState): Parts {
+    val e = s.e
+    val playing = s.playing
 
-    // Header: glowing speaker · eyebrow + title · ✕
-    val header = ui.row(gap = 12)
+    // Glowing speaker · eyebrow + title · «إيقاف» while the adhan plays.
     val icon = FrameLayout(c).apply { clipChildren = false }
     if (playing) {
       // Two gold rings pulsing out of the icon while the adhan plays (D-Overlay .d-ring).
@@ -304,16 +459,9 @@ object Overlay {
     val disc = FrameLayout(c).apply { background = ui.iconCircle() }
     disc.addView(ArtView(c, 24f, 24f, Arts.speaker(rgba("#F0CF85"))), FrameLayout.LayoutParams(ui.dp(22), ui.dp(22), Gravity.CENTER))
     icon.addView(disc, FrameLayout.LayoutParams(ui.dp(48), ui.dp(48)))
-    header.addView(icon, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
-    val titles = ui.column(gap = 0)
-    titles.addView(ui.text(e.str("eyebrow"), 13f, "#F0CF85"))
-    titles.addView(ui.text(e.str("title"), 21f, "#F6F3EA", bold = true))
-    header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    // While the adhan plays the header ends with «إيقاف» (D-Overlay); no ✕ (owner, D104).
-    val stop = ui.stopButton(e.str("stop")) { AdhanPlaybackService.stop(c) }
-    if (playing) header.addView(stop)
-    col.addView(header)
+    val head = header(ui, icon, e.str("eyebrow"), e.str("title")).apply { clipChildren = false }
 
+    val body = mutableListOf<View>()
     // The 4 px gold progress of the adhan.
     val track = FrameLayout(c).apply { background = ui.box(2, "#FFFFFF", 0.08f, "#FFFFFF", 0f) }
     val fill = View(c).apply {
@@ -323,107 +471,75 @@ object Overlay {
       addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ -> v.pivotX = if (ui.rtl) (r - l).toFloat() else 0f }
     }
     track.addView(fill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(4)))
-    if (playing) col.addView(track, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(4)))
-
-    if (e.str("anchor").isNotEmpty()) col.addView(ui.text(e.str("anchor"), 14f, "#C3CEC8", lineHeight = 1.6f))
+    track.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(4))
+    if (playing) body.add(track)
+    if (e.str("anchor").isNotEmpty()) body.add(ui.text(e.str("anchor"), 14f, "#C3CEC8", lineHeight = 1.6f))
     // «ردّد مع المؤذن» (Muslim 384) while the adhan plays.
     val repeatLine = ui.text(e.str("repeatLine"), 17f, "#F6F3EA", lineHeight = 1.7f)
-    if (playing) col.addView(repeatLine)
+    if (playing) body.add(repeatLine)
 
-    // The dua after the adhan (Bukhari 614): on the adhan card only, not on the re-asks (owner, D104).
-    if (e.kind == "adhan" && e.str("duaText").isNotEmpty()) {
-      val box = ui.column(gap = 6).apply {
-        background = ui.box(18, "#E2BD6B", 0.07f, "#E2BD6B", 0.22f)
-        setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10))
-      }
-      val label = ui.text(e.str(if (playing) "duaLabelPlaying" else "duaLabel"), 13f, "#D9C28C")
-      box.addView(label)
-      if (playing) {
-        AdhanPlaybackService.listener = { isPlaying, progress ->
-          main.post {
-            if (isPlaying) {
-              fill.scaleX = progress.coerceIn(0f, 1f)
-            } else {
-              // The adhan ended (or was stopped): the dua after the adhan takes over.
-              rings.forEach { it.cancel() }
-              icon.removeViews(0, (icon.childCount - 1).coerceAtLeast(0))
-              col.removeView(track)
-              col.removeView(repeatLine)
-              label.text = e.str("duaLabel")
-              header.removeView(stop)
-            }
-          }
-        }
-      }
-      box.addView(ui.text(e.str("duaText"), 17f, "#F2EEE3", lineHeight = 1.85f))
-      box.addView(ui.text(e.str("duaSource"), 12f, "#B3BFB8"))
-      col.addView(box)
-    }
-
-    // The rotating in-prayer dua, collapsed (tap to open).
-    if (e.str("prayerDuaText").isNotEmpty()) col.addView(prayerDua(c, ui, e))
-    // «دعاء الوضوء»: a second accordion, the same as the one above.
-    wudu(c, ui, e)?.let { col.addView(it) }
+    // The duas as tabs. The dua after the adhan (Bukhari 614) is on the adhan card only, not on the re-asks (D104).
+    val after = if (e.kind == "adhan" && e.str("duaText").isNotEmpty()) {
+      Dua(e.str("duaLabel"), e.str("duaText"), e.str("duaSource"), if (playing) e.str("duaLabelPlaying") else "")
+    } else null
+    val inPrayer = if (e.str("prayerDuaText").isNotEmpty()) Dua(e.str("prayerDuaTitle"), e.str("prayerDuaText"), e.str("prayerDuaMeta")) else null
+    val shown = duas(c, ui, s, listOfNotNull(after, inPrayer, wudu(e)))
+    shown?.let { body.add(it.first) }
 
     // The plain adhan card: «سأصلي الآن» (stops the adhan, closes, records nothing; the re-ask asks «صليت؟» later) and
     // «سأصلي لاحقًا». The re-asks keep «✓ صليت» / «سأصلي الآن» (D151).
     val plain = e.kind == "adhan"
-    val buttons = ui.row(gap = 10)
-    buttons.addView(
-      ui.goldButton(if (plain) e.str("prayNow") else e.str("prayed"), 56, check = !plain) {
-        AdhanPlaybackService.listener = null
-        AdhanPlaybackService.stop(c) // it also stops the adhan (F12)
-        if (plain) dismiss(c) else answered(c, e, e.prayedStatus, col, ui)
-      },
-      LinearLayout.LayoutParams(0, ui.dp(56), 1.2f),
-    )
-    buttons.addView(ui.glassButton(if (plain) e.str("laterAdhan") else e.str("later"), 56) { later(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1f))
-    col.addView(buttons)
-    makeUpStrip(c, ui, e)?.let { col.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
-    return frame
+    val first = ui.goldButton(if (plain) e.str("prayNow") else e.str("prayed"), 56, check = !plain) {
+      AdhanPlaybackService.listener = null
+      AdhanPlaybackService.stop(c) // it also stops the adhan (F12)
+      if (plain) dismiss(c) else answered(c, e.prayedStatus)
+    }
+    val second = ui.glassButton(if (plain) e.str("laterAdhan") else e.str("later"), 56) { later(c) }
+
+    if (playing) {
+      val stop = ui.stopButton(e.str("stop")) { AdhanPlaybackService.stop(c) }
+      head.addView(stop)
+      AdhanPlaybackService.listener = { isPlaying, progress ->
+        main.post {
+          if (isPlaying) {
+            fill.scaleX = progress.coerceIn(0f, 1f)
+          } else {
+            // The adhan ended (or was stopped).
+            s.playing = false
+            rings.forEach { it.cancel() }
+            icon.removeViews(0, (icon.childCount - 1).coerceAtLeast(0))
+            track.visibility = View.GONE
+            repeatLine.visibility = View.GONE
+            shown?.second?.visibility = View.GONE
+            head.removeView(stop)
+          }
+        }
+      }
+    }
+    return Parts(head, body, listOf(first, second), listOfNotNull(makeUpStrip(c, ui, e)))
   }
 
   /** D-FollowUp: «هل صليت العصر؟» with prayed / later / make up later. */
-  private fun followUpCard(c: Context, ui: Ui, e: Entry): View {
-    val col = ui.column(gap = 14).apply {
-      background = ui.cardDrawable()
-      setPadding(ui.dp(18), ui.dp(20), ui.dp(18), ui.dp(18))
-    }
-    val header = ui.row(gap = 12)
-    header.addView(ui.medallion(Arts.sprout(), 48f), LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
-    val titles = ui.column(gap = 0)
-    titles.addView(ui.text(e.str("subtitle"), 13f, "#F0CF85"))
-    titles.addView(ui.text(e.str("title"), 21f, "#F6F3EA", bold = true))
-    header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    col.addView(header)
-    if (e.str("anchor").isNotEmpty()) col.addView(ui.text(e.str("anchor"), 14f, "#B3BFB8", lineHeight = 1.7f))
-    wudu(c, ui, e)?.let { col.addView(it) }
-    // One row like every card; «سأقضيها لاحقًا» is a small gold link under it (D148).
-    val buttons = ui.row(gap = 10)
-    buttons.addView(ui.goldButton(e.str("prayed"), 56) { answered(c, e, e.prayedStatus, col, ui) }, LinearLayout.LayoutParams(0, ui.dp(56), 1.2f))
-    buttons.addView(ui.glassButton(e.str("later"), 56) { later(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1f))
-    col.addView(buttons)
-    col.addView(ui.link(e.str("qada") + if (ui.rtl) "  ←" else "  →") { answered(c, e, "qada_pending", col, ui) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(40)))
-    return branched(c, ui, col, ui.cardDrawable())
+  private fun followUpParts(c: Context, ui: Ui, s: CardState): Parts {
+    val e = s.e
+    val head = header(ui, ui.medallion(Arts.sprout(), 48f), e.str("subtitle"), e.str("title"))
+    val body = mutableListOf<View>()
+    if (e.str("anchor").isNotEmpty()) body.add(ui.text(e.str("anchor"), 14f, "#B3BFB8", lineHeight = 1.7f))
+    duas(c, ui, s, listOfNotNull(wudu(e)))?.let { body.add(it.first) }
+    // «سأقضيها لاحقًا» is a small gold link under the buttons (D148).
+    val link = ui.link(e.str("qada") + if (ui.rtl) "  ←" else "  →") { answered(c, "qada_pending") }
+    link.minHeight = ui.dp(44)
+    val prayed = ui.goldButton(e.str("prayed"), 56) { answered(c, e.prayedStatus) }
+    val later = ui.glassButton(e.str("later"), 56) { later(c) }
+    return Parts(head, body, listOf(prayed, later), listOf(link))
   }
 
   /** D-AnchorTime: «موعدك مع العشاء» at the time the user planned (F10 anchor-time card). */
-  private fun anchorCard(c: Context, ui: Ui, e: Entry): View {
-    val col = ui.column(gap = 14).apply {
-      background = ui.cardDrawable()
-      setPadding(ui.dp(18), ui.dp(20), ui.dp(18), ui.dp(18))
-    }
-    val header = ui.row(gap = 12)
-    val icon = FrameLayout(c).apply { background = ui.iconCircle() }
-    icon.addView(ArtView(c, 24f, 24f, Arts.clock(rgba("#F0CF85"))), FrameLayout.LayoutParams(ui.dp(24), ui.dp(24), Gravity.CENTER))
-    header.addView(icon, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
-    val titles = ui.column(gap = 0)
-    titles.addView(ui.text(e.str("eyebrow"), 13f, "#F0CF85"))
-    titles.addView(ui.text(e.str("title"), 21f, "#F6F3EA", bold = true))
-    header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    col.addView(header)
+  private fun anchorParts(c: Context, ui: Ui, s: CardState): Parts {
+    val e = s.e
+    val head = header(ui, lineIcon(c, ui, Arts.clock(rgba("#F0CF85"))), e.str("eyebrow"), e.str("title"))
     // «قلت إنك تصلي العشاء **بعد العشاء (الطعام)**. هذا وقتك.»
-    val body = ui.text("", 16f, "#DCE3DE", lineHeight = 1.7f)
+    val words = ui.text("", 16f, "#DCE3DE", lineHeight = 1.7f)
     val pre = e.str("bodyPre")
     val cue = e.str("bodyCue")
     val span = android.text.SpannableStringBuilder(pre).append(cue).append(e.str("bodyPost"))
@@ -432,47 +548,30 @@ object Overlay {
     val plexBold = ui.bold
     val boldSpan: Any = if (android.os.Build.VERSION.SDK_INT >= 28 && plexBold != null) android.text.style.TypefaceSpan(plexBold) else android.text.style.StyleSpan(android.graphics.Typeface.BOLD)
     span.setSpan(boldSpan, pre.length, pre.length + cue.length, 0)
-    body.text = span
-    col.addView(body)
-    wudu(c, ui, e)?.let { col.addView(it) }
-    val buttons = ui.row(gap = 10)
-    buttons.addView(ui.goldButton(e.str("prayed"), 56) { answered(c, e, e.prayedStatus, col, ui) }, LinearLayout.LayoutParams(0, ui.dp(56), 1.2f))
-    buttons.addView(ui.glassButton(e.str("later"), 56) { later(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1f))
-    col.addView(buttons)
+    words.text = span
+    val body = mutableListOf<View>(words)
+    duas(c, ui, s, listOfNotNull(wudu(e)))?.let { body.add(it.first) }
     // «صوت تذكير قصير ٣ ثوانٍ · الأذان يُشغَّل مع البطاقة الأولى فقط» (D-AnchorTime footnote).
-    if (e.str("soundNote").isNotEmpty()) {
-      col.addView(ui.text(e.str("soundNote"), 12f, "#9AA8A1").apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER })
-    }
-    return branched(c, ui, col, ui.cardDrawable())
+    if (e.str("soundNote").isNotEmpty()) body.add(centred(ui, e.str("soundNote"), 12f, "#9AA8A1"))
+    val prayed = ui.goldButton(e.str("prayed"), 56) { answered(c, e.prayedStatus) }
+    val later = ui.glassButton(e.str("later"), 56) { later(c) }
+    return Parts(head, body, listOf(prayed, later))
   }
 
   /** The morning / evening azkar card (M12, design §٣٨ A): a scrolling list; tap an item to count it (beads), «قرأتها» counts the rest and records the list for the tree, «لاحقًا» closes without recording. */
-  private fun azkarCard(c: Context, ui: Ui, e: Entry): View {
-    val col = ui.column(gap = 12).apply {
-      background = ui.cardDrawable()
-      setPadding(ui.dp(18), ui.dp(20), ui.dp(18), ui.dp(18))
-    }
-    val header = ui.row(gap = 12)
-    val icon = FrameLayout(c).apply { background = ui.iconCircle() }
+  private fun azkarParts(c: Context, ui: Ui, s: CardState): Parts {
+    val e = s.e
     val art = if (e.str("time") == "evening") Arts.moon(rgba("#F0CF85")) else Arts.sun(rgba("#F0CF85"))
-    icon.addView(ArtView(c, 24f, 24f, art), FrameLayout.LayoutParams(ui.dp(24), ui.dp(24), Gravity.CENTER))
-    header.addView(icon, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
-    val titles = ui.column(gap = 0)
-    titles.addView(ui.text(e.str("eyebrow"), 13f, "#F0CF85"))
-    titles.addView(ui.text(e.str("title"), 21f, "#F6F3EA", bold = true))
-    header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    col.addView(header)
+    val head = header(ui, lineIcon(c, ui, art), e.str("eyebrow"), e.str("title"))
 
-    val list = ui.column(gap = 10)
     val items = JSONArray(e.str("items").ifEmpty { "[]" })
-    val counts = IntArray(items.length())
+    val counts = s.counts ?: IntArray(items.length()).also { s.counts = it }
     val totals = IntArray(items.length()) { items.getJSONObject(it).optInt("n", 1).coerceAtLeast(1) }
     val beads = arrayOfNulls<BeadsView>(items.length())
     val countLabels = arrayOfNulls<TextView>(items.length())
-    var recorded = false
     fun record() {
-      if (recorded) return
-      recorded = true
+      if (s.azkarRecorded) return
+      s.azkarRecorded = true
       Store.pushAzkar(c, e.date, e.str("time").ifEmpty { "morning" })
     }
     fun count(i: Int, by: Int) {
@@ -481,6 +580,7 @@ object Overlay {
       countLabels[i]?.text = "${counts[i]}/${totals[i]}"
       if (counts.indices.all { counts[it] >= totals[it] }) record()
     }
+    val body = mutableListOf<View>()
     for (i in 0 until items.length()) {
       val o = items.getJSONObject(i)
       val box = ui.column(gap = 4).apply {
@@ -489,10 +589,11 @@ object Overlay {
         isClickable = true
       }
       val counter = ui.row(gap = 6).apply { gravity = Gravity.CENTER_VERTICAL }
-      val label = ui.text("0/${totals[i]}", 12f, "#F0CF85", bold = true)
+      val label = ui.text("${counts[i]}/${totals[i]}", 12f, "#F0CF85", bold = true)
       countLabels[i] = label
       counter.addView(label)
       val bv = BeadsView(c, totals[i])
+      bv.n = counts[i]
       beads[i] = bv
       counter.addView(bv)
       box.addView(counter)
@@ -503,26 +604,11 @@ object Overlay {
       val meta = android.text.SpannableStringBuilder(repeat).append(" · ").append(o.optString("src"))
       meta.setSpan(android.text.style.ForegroundColorSpan(rgba("#F0CF85")), 0, repeat.length, 0)
       box.addView(ui.text("", 11.5f, "#9AA8A1").apply { text = meta })
-      list.addView(box)
+      body.add(box)
     }
-    val maxH = (c.resources.displayMetrics.heightPixels * 0.45f).toInt()
-    val scroll = object : android.widget.ScrollView(c) {
-      override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST))
-    }.apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(list) }
-    val listFrame = FrameLayout(c)
-    listFrame.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-    val fade = View(c).apply {
-      isClickable = false
-      background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Theme.lc(0x000B1613), Theme.lc(0xF70B1613.toInt())))
-    }
-    listFrame.addView(fade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(34), Gravity.BOTTOM))
-    col.addView(listFrame)
-
-    val buttons = ui.row(gap = 10)
-    buttons.addView(ui.goldButton(e.str("read"), 56, check = false) { record(); dismiss(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1.2f))
-    buttons.addView(ui.glassButton(e.str("later"), 56) { dismiss(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1f))
-    col.addView(buttons)
-    return branched(c, ui, col, ui.cardDrawable())
+    val read = ui.goldButton(e.str("read"), 56, check = false) { record(); dismiss(c) }
+    val later = ui.glassButton(e.str("later"), 56) { dismiss(c) }
+    return Parts(head, body, listOf(read, later))
   }
 
   /** Opens a link of the app (a card button) and closes the card and its lock-screen notification. */
@@ -538,77 +624,48 @@ object Overlay {
     dismiss(c)
   }
 
-  /** The header of the gentle cards: medallion (gold, or rose for «أيام العذر»), eyebrow and title. */
-  private fun gentleHeader(c: Context, ui: Ui, e: Entry, art: List<Op>, rose: Boolean): View {
-    val header = ui.row(gap = 12)
-    val icon = FrameLayout(c).apply {
-      background = if (rose) {
-        GradientDrawable().apply {
-          shape = GradientDrawable.OVAL
-          gradientType = GradientDrawable.RADIAL_GRADIENT
-          setGradientCenter(0.35f, 0.3f)
-          gradientRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 30f, c.resources.displayMetrics)
-          colors = if (Theme.light) intArrayOf(0xFFF6E6E0.toInt(), 0xFFEBCFC6.toInt()) else intArrayOf(rgbaRaw("#4A2F30"), rgbaRaw("#24191A"))
-          setStroke(ui.dp(1), rgbaRaw("#F4B6A8", 0.6f))
-        }
-      } else ui.iconCircle()
-    }
-    icon.addView(ArtView(c, 24f, 24f, art), FrameLayout.LayoutParams(ui.dp(24), ui.dp(24), Gravity.CENTER))
-    header.addView(icon, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
-    val titles = ui.column(gap = 0)
-    titles.addView(ui.text(e.str("eyebrow"), 13f, if (rose) "#F4B6A8" else "#F0CF85"))
-    titles.addView(ui.text(e.str("title"), 21f, "#F6F3EA", bold = true))
-    header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    return header
-  }
-
   /**
    * «هل انتهت أيام العذر؟» (D172, design §٥٣): silent, once a day. «نعم، انتهت» opens the app's `excused-end` link (it ends the
    * days and re-plans the cards); «ليس بعد» closes it until tomorrow. Nothing is recorded here.
    */
-  private fun excusedCard(c: Context, ui: Ui, e: Entry): View {
-    val col = ui.column(gap = 12).apply {
-      background = ui.cardDrawable()
-      setPadding(ui.dp(18), ui.dp(20), ui.dp(18), ui.dp(18))
-    }
+  private fun excusedParts(c: Context, ui: Ui, e: Entry): Parts {
     val rose = if (Theme.light) rgbaRaw("#C9766A") else rgbaRaw("#F4B6A8")
-    col.addView(gentleHeader(c, ui, e, Arts.lotus(rose), rose = true))
-    col.addView(ui.text(e.str("body"), 15f, "#C3CEC8", lineHeight = 1.7f))
-    col.addView(ui.text(e.str("note"), 12f, "#9AA8A1"))
-    val buttons = ui.row(gap = 10)
-    buttons.addView(ui.goldButton(e.str("yes"), 56, check = false) { openLink(c, e) }, LinearLayout.LayoutParams(0, ui.dp(56), 1.2f))
-    buttons.addView(ui.glassButton(e.str("no"), 56) { Fallback.cancel(c, e); dismiss(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1f))
-    col.addView(buttons)
-    return branched(c, ui, col, ui.cardDrawable())
+    val icon = FrameLayout(c).apply {
+      background = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        gradientType = GradientDrawable.RADIAL_GRADIENT
+        setGradientCenter(0.35f, 0.3f)
+        gradientRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 30f, c.resources.displayMetrics)
+        colors = if (Theme.light) intArrayOf(0xFFF6E6E0.toInt(), 0xFFEBCFC6.toInt()) else intArrayOf(rgbaRaw("#4A2F30"), rgbaRaw("#24191A"))
+        setStroke(ui.dp(1), rgbaRaw("#F4B6A8", 0.6f))
+      }
+      addView(ArtView(c, 24f, 24f, Arts.lotus(rose)), FrameLayout.LayoutParams(ui.dp(24), ui.dp(24), Gravity.CENTER))
+    }
+    val head = header(ui, icon, e.str("eyebrow"), e.str("title"), "#F4B6A8")
+    val body = listOf(
+      ui.text(e.str("body"), 15f, "#C3CEC8", lineHeight = 1.7f),
+      ui.text(e.str("note"), 12f, "#9AA8A1"),
+    )
+    val yes = ui.goldButton(e.str("yes"), 56, check = false) { openLink(c, e) }
+    val no = ui.glassButton(e.str("no"), 56) { Fallback.cancel(c, e); dismiss(c) }
+    return Parts(head, body, listOf(yes, no))
   }
 
   /**
-   * «حديث اليوم» (D172, design §٥٤): the hadith word for word in a frame that scrolls when it is long, its source line, and
-   * «اقرأ الشرح» (its page in the app) / «حسنًا». Silent; nothing is recorded and the tree never changes.
+   * «حديث اليوم» (D172, design §٥٤): the hadith word for word, its source line, and «اقرأ الشرح» (its page in the app) /
+   * «حسنًا». Silent; nothing is recorded and the tree never changes.
    */
-  private fun hadithCard(c: Context, ui: Ui, e: Entry): View {
-    val col = ui.column(gap = 12).apply {
-      background = ui.cardDrawable()
-      setPadding(ui.dp(18), ui.dp(20), ui.dp(18), ui.dp(18))
-    }
-    col.addView(gentleHeader(c, ui, e, Arts.hadith(rgba("#F0CF85")), rose = false))
+  private fun hadithParts(c: Context, ui: Ui, e: Entry): Parts {
+    val head = header(ui, lineIcon(c, ui, Arts.hadith(rgba("#F0CF85"))), e.str("eyebrow"), e.str("title"))
     val box = ui.column(gap = 6).apply {
       background = ui.box(14, "#FFFFFF", 0.035f, "#A9B5AE", 0.18f)
       setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10))
     }
     box.addView(ui.text(e.str("text"), 16f, "#EDEBE3", lineHeight = 1.9f))
     box.addView(ui.text(e.str("source"), 11.5f, "#9AA8A1"))
-    val maxH = (c.resources.displayMetrics.heightPixels * 0.36f).toInt()
-    val scroll = object : android.widget.ScrollView(c) {
-      override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST))
-    }.apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(box) }
-    col.addView(scroll)
-    col.addView(ui.text(e.str("note"), 12f, "#9AA8A1"))
-    val buttons = ui.row(gap = 10)
-    buttons.addView(ui.goldButton(e.str("read"), 56, check = false) { openLink(c, e) }, LinearLayout.LayoutParams(0, ui.dp(56), 1.2f))
-    buttons.addView(ui.glassButton(e.str("ok"), 56) { Fallback.cancel(c, e); dismiss(c) }, LinearLayout.LayoutParams(0, ui.dp(56), 1f))
-    col.addView(buttons)
-    return branched(c, ui, col, ui.cardDrawable())
+    val read = ui.goldButton(e.str("read"), 56, check = false) { openLink(c, e) }
+    val ok = ui.glassButton(e.str("ok"), 56) { Fallback.cancel(c, e); dismiss(c) }
+    return Parts(head, listOf(box, ui.text(e.str("note"), 12f, "#9AA8A1")), listOf(read, ok))
   }
 
   // ---------------------------------------------------------------- tasbeeh whisper
@@ -686,133 +743,179 @@ object Overlay {
     runCatching { c.getSystemService(WindowManager::class.java).removeView(v) }
   }
 
-  private fun prayerDua(c: Context, ui: Ui, e: Entry): View = accordion(c, ui, e.str("prayerDuaTitle"), e.str("prayerDuaText"), e.str("prayerDuaMeta"))
+  private class Dua(val tab: String, val text: String, val meta: String, val note: String = "")
 
-  /** «دعاء الوضوء» (Muslim 234, at-Tirmidhi 55): the same accordion as «دعاء لصلاتك», on every prayer card (not the azkar cards). */
-  private fun wudu(c: Context, ui: Ui, e: Entry): View? =
-    if (e.str("wuduText").isEmpty()) null else accordion(c, ui, e.str("wuduTitle"), e.str("wuduText"), e.str("wuduMeta"))
+  /** «دعاء الوضوء» (Muslim 234, at-Tirmidhi 55): on every prayer card (not the azkar cards). */
+  private fun wudu(e: Entry): Dua? =
+    if (e.str("wuduText").isEmpty()) null else Dua(e.str("wuduTitle"), e.str("wuduText"), e.str("wuduMeta"))
 
-  private fun accordion(c: Context, ui: Ui, title: String, text: String, meta: String): View {
-    val wrap = ui.column(gap = 6).apply {
-      background = ui.box(14, "#FFFFFF", 0.03f, "#A9B5AE", 0.2f)
-      setPadding(ui.dp(12), ui.dp(0), ui.dp(12), ui.dp(0))
-      minimumHeight = ui.dp(44)
+  /**
+   * One dua open at a time, chosen with tabs (no folding rows). All are laid on top of each other, so the card keeps its
+   * size when the tab changes. Returns the view and the «while the adhan plays» line, if there is one.
+   */
+  private fun duas(c: Context, ui: Ui, s: CardState, list: List<Dua>): Pair<View, View?>? {
+    if (list.isEmpty()) return null
+    var note: View? = null
+    val panes = list.map { d ->
+      val pane = ui.column(gap = 4)
+      if (list.size == 1) pane.addView(ui.text(d.tab, 14f, "#F0CF85", semi = true))
+      if (d.note.isNotEmpty()) pane.addView(ui.text(d.note, 13f, "#D9C28C").also { note = it })
+      pane.addView(ui.text(d.text, 16f, "#F2EEE3", lineHeight = 1.85f))
+      pane.addView(ui.text(d.meta, 12f, "#B3BFB8", lineHeight = 1.6f))
+      pane
     }
-    val head = ui.row(gap = 8).apply { minimumHeight = ui.dp(44) }
-    head.addView(ui.text(title, 15f, "#C9D2CC"), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    head.addView(ArtView(c, 24f, 24f, Arts.chevronDown(rgba("#C9D2CC"))), LinearLayout.LayoutParams(ui.dp(18), ui.dp(18)))
-    wrap.addView(head)
-    val body = ui.column(gap = 4).apply { visibility = View.GONE; setPadding(0, 0, 0, ui.dp(10)) }
-    body.addView(ui.text(text, 16f, "#F2EEE3", lineHeight = 1.8f))
-    body.addView(ui.text(meta, 12f, "#B3BFB8"))
-    wrap.addView(body)
-    head.setOnClickListener { body.visibility = if (body.visibility == View.GONE) View.VISIBLE else View.GONE }
-    return wrap
+    if (list.size == 1) return panes[0] to note
+
+    val wrap = ui.column(gap = 0)
+    val bar = ui.row(gap = 0)
+    val pile = FrameLayout(c)
+    val tabs = list.map { ui.tab(it.tab) }
+    fun select(n: Int) {
+      s.tab = n
+      tabs.forEachIndexed { i, t -> t.select(i == n) }
+      panes.forEachIndexed { i, p -> p.visibility = if (i == n) View.VISIBLE else View.INVISIBLE }
+    }
+    tabs.forEachIndexed { i, t ->
+      t.view.setOnClickListener { select(i) }
+      bar.addView(t.view, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+    }
+    panes.forEach { pile.addView(it) }
+    select(s.tab.coerceIn(0, list.size - 1))
+    wrap.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    wrap.addView(View(c).apply { setBackgroundColor(rgba("#A9B5AE", 0.2f)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(1)))
+    wrap.addView(pile, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = ui.dp(8) })
+    return wrap to note
   }
 
   // ---------------------------------------------------------------- answering
 
+  private fun sunnahOf(e: Entry, qada: Boolean) = JSONArray(if (qada) "[]" else e.str("sunnah").ifEmpty { "[]" })
+
+  private fun hasStory(e: Entry, qada: Boolean) = !qada && e.prayer == "isha" && e.str("storyReady").isNotEmpty()
+
   /**
-   * Record the answer at once (so nothing is lost if the card is killed) and show the 5 s
-   * «تراجع» strip (D-IshaDone). Undo removes it again; after 5 s the card closes.
+   * Record the answer at once (so nothing is lost if the card is killed) and show the «تراجع» time (D-IshaDone). Undo
+   * removes it again; ✕ closes and keeps it; otherwise the card closes by itself.
    */
-  private fun answered(c: Context, e: Entry, status: String, col: LinearLayout, ui: Ui) {
+  private fun answered(c: Context, status: String) {
+    val s = state ?: return
+    if (s.answered != null) return
+    val e = s.e
     val qada = status == "qada_pending"
-    val comeback = !qada && e.isComeback(c)
+    s.answeredComeback = !qada && e.isComeback(c)
     // The «تراجع» time is a setting (D148): 5 s … 1 min, 10 s by default.
     val undoMs = (e.str("undoSec").toLongOrNull() ?: 10L).coerceIn(3L, 120L) * 1000L
     Answers.record(c, e, status, "overlay")
-    col.removeAllViews()
-    // The branch stays and lights up: a new leaf unfurls (not for «سأقضيها لاحقًا»).
-    (col.parent as? FrameLayout)?.let { frame ->
-      val old = frame.findViewWithTag<View>("branch")
-      if (old != null && !qada) {
-        val at = frame.indexOfChild(old)
-        frame.removeView(old)
-        frame.addView(branchBox(c, ui, 2), at, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(118)))
-        col.setPadding(ui.dp(18), ui.dp(BRANCH_TOP), ui.dp(18), ui.dp(18))
-      }
-    }
-    val ticked = mutableListOf<String>()
-    val header = ui.row(gap = 12)
-    header.addView(ui.medallion(if (qada) Arts.sprout() else Arts.newLeaf(), if (qada) 48f else 52f), LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
-    val titles = ui.column(gap = 0)
-    val titleKey = if (qada) "qadaDoneTitle" else if (comeback) "comebackDoneTitle" else "doneTitle"
-    val subKey = if (qada) "qadaDoneSub" else if (comeback) "comebackDoneSub" else "doneSub"
-    titles.addView(ui.text(e.str(titleKey), 21f, "#F6F3EA", bold = true))
-    titles.addView(ui.text(e.str(subKey), 14f, if (qada) "#EADBB6" else "#9BE3B8"))
-    header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    val undo = ui.undoButton(e.str("undo"), undoMs) {
-      Answers.undo(c, e, ticked)
-      show(c, e) // back to the question
-    }
-    header.addView(undo)
-    col.addView(header)
-    // A gold line that shortens while the time to undo runs out.
-    val timer = View(c).apply { setBackgroundColor(rgba("#F0CF85", 0.85f)) }
-    col.addView(timer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(2)))
-    timer.post {
-      timer.pivotX = if (ui.rtl) timer.width.toFloat() else 0f
-      timer.animate().scaleX(0f).setDuration(undoMs).setInterpolator(android.view.animation.LinearInterpolator()).start()
-    }
-    val hint = ui.text(e.str("undoHint"), 13f, "#B3BFB8", lineHeight = 1.7f)
-    col.addView(hint)
+    s.answered = status
+    s.playing = false
+    s.undoMs = undoMs
+    s.undoEndsAt = System.currentTimeMillis() + undoMs
+    s.scrollY = 0
+    bodyScroll = null
 
-    // D-IshaDone / D-IshaGate: after Isha, tonight's story is ready, or what is left for it (D34).
-    val story = !qada && e.prayer == "isha" && e.str("storyReady").isNotEmpty()
-    if (story) {
-      val missing = e.storyMissing(c)
-      if (missing == null && e.str("storyHint").isNotEmpty()) hint.text = e.str("storyHint")
-      col.addView(storyBox(c, ui, e, missing))
-    }
-    // The make-up strip under the story box, unless the box already names the missing prayer.
-    if (!qada && (!story || e.storyMissing(c) == null)) makeUpStrip(c, ui, e)?.let { col.addView(it) }
-
-    val sunnah = JSONArray(if (qada) "[]" else e.str("sunnah").ifEmpty { "[]" })
-    for (i in 0 until sunnah.length()) col.addView(sunnahChip(c, ui, e, sunnah.getJSONObject(i), ticked))
-    if (sunnah.length() > 0) {
-      col.addView(ui.text(e.str("sunnahHint"), 13f, "#9AA8A1", lineHeight = 1.7f).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER })
-    }
-    val stays = story || sunnah.length() > 0
+    val story = hasStory(e, qada)
+    val stays = story || sunnahOf(e, qada).length() > 0
     if (stays) {
-      // Undo still ends after 5 s; the card stays a little longer and closes by itself (no ✕, D104).
-      val hide = Runnable {
-        header.removeView(undo)
-        hint.visibility = View.GONE
-        timer.visibility = View.GONE
-      }
+      // Undo still ends on time; the card stays a little longer and closes by itself.
+      val hide = Runnable { hideUndo?.invoke() }
       undoTask = hide
       main.postDelayed(hide, undoMs)
     }
     val task = Runnable { dismiss(c) }
     closeTask = task
     main.postDelayed(task, if (story) maxOf(30_000L, undoMs) else if (stays) maxOf(12_000L, undoMs + 4_000L) else undoMs)
+    render(c)
   }
 
-  /** The story box under the answered Isha card. Its button opens the app on tonight's story. */
+  private fun undo(c: Context) {
+    val s = state ?: return
+    Answers.undo(c, s.e, s.ticked)
+    closeTask?.let { main.removeCallbacks(it) }
+    closeTask = null
+    undoTask?.let { main.removeCallbacks(it) }
+    undoTask = null
+    s.answered = null
+    s.ticked.clear()
+    s.scrollY = 0
+    bodyScroll = null
+    render(c) // back to the question
+  }
+
+  private fun answeredParts(c: Context, ui: Ui, s: CardState): Parts {
+    val e = s.e
+    val qada = s.answered == "qada_pending"
+    val comeback = s.answeredComeback
+    val titleKey = if (qada) "qadaDoneTitle" else if (comeback) "comebackDoneTitle" else "doneTitle"
+    val subKey = if (qada) "qadaDoneSub" else if (comeback) "comebackDoneSub" else "doneSub"
+    val head = ui.row(gap = 12)
+    head.addView(ui.medallion(if (qada) Arts.sprout() else Arts.newLeaf(), if (qada) 48f else 52f), LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+    val titles = ui.column(gap = 0)
+    titles.addView(ui.text(e.str(titleKey), 21f, "#F6F3EA", bold = true))
+    titles.addView(ui.text(e.str(subKey), 14f, if (qada) "#EADBB6" else "#9BE3B8"))
+    head.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+    val body = mutableListOf<View>()
+    val buttons = mutableListOf<View>()
+    val under = mutableListOf<View>()
+    val story = hasStory(e, qada)
+    val missing = if (story) e.storyMissing(c) else null
+
+    val left = s.undoEndsAt - System.currentTimeMillis()
+    if (left > 0) {
+      val undo = ui.undoButton(e.str("undo"), s.undoMs, s.undoEndsAt) { undo(c) }
+      head.addView(undo)
+      // A gold line that shortens while the time to undo runs out.
+      val timer = View(c).apply { setBackgroundColor(rgba("#F0CF85", 0.85f)) }
+      timer.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(2))
+      timer.post {
+        timer.pivotX = if (ui.rtl) timer.width.toFloat() else 0f
+        timer.scaleX = left.toFloat() / s.undoMs
+        timer.animate().scaleX(0f).setDuration(left).setInterpolator(android.view.animation.LinearInterpolator()).start()
+      }
+      // D-IshaDone / D-IshaGate: after Isha, tonight's story is ready, or what is left for it (D34).
+      val hint = ui.text(if (story && missing == null && e.str("storyHint").isNotEmpty()) e.str("storyHint") else e.str("undoHint"), 13f, "#B3BFB8", lineHeight = 1.7f)
+      body.add(timer)
+      body.add(hint)
+      hideUndo = {
+        head.removeView(undo)
+        timer.visibility = View.GONE
+        hint.visibility = View.GONE
+      }
+    }
+    if (story) {
+      body.add(storyBox(c, ui, e, missing))
+      buttons.add(
+        ui.goldButton(e.str(if (missing == null) "storyRead" else "storyMakeUp"), 56, check = false) {
+          c.startActivity(Fallback.tonightIntent(c))
+          dismiss(c)
+        },
+      )
+    }
+    val sunnah = sunnahOf(e, qada)
+    for (i in 0 until sunnah.length()) body.add(sunnahChip(c, ui, e, sunnah.getJSONObject(i), s.ticked))
+    if (sunnah.length() > 0) body.add(centred(ui, e.str("sunnahHint"), 13f, "#9AA8A1"))
+    // The make-up strip, unless the story box already names the missing prayer.
+    if (!qada && (!story || missing == null)) makeUpStrip(c, ui, e)?.let { under.add(it) }
+
+    // The branch lights up with a new leaf (not for «سأقضيها لاحقًا»).
+    return Parts(head, body, buttons, under, kind = if (!qada) 2 else if (s.comeback) 1 else 0, warm = s.comeback)
+  }
+
+  /** The story box of the answered Isha card. Its button (below) opens the app on tonight's story. */
   private fun storyBox(c: Context, ui: Ui, e: Entry, missing: String?): View {
     val ready = missing == null
-    val box = ui.column(gap = 10).apply {
+    val box = ui.row(gap = 10).apply {
       background = if (ready) ui.box(20, "#F0CF85", 0.1f, "#F0CF85", 0.45f) else ui.box(20, "#C7A86A", 0.08f, "#C7A86A", 0.45f)
       setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14))
     }
-    val row = ui.row(gap = 10)
     val icon = FrameLayout(c).apply { background = ui.box(12, "#E2BD6B", 0.16f, "#E2BD6B", 0f) }
     val art = if (ready) Arts.book(rgba("#F0CF85")) else Arts.moon(rgba("#EADBB6"))
     icon.addView(ArtView(c, 24f, 24f, art), FrameLayout.LayoutParams(ui.dp(22), ui.dp(22), Gravity.CENTER))
-    row.addView(icon, LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
+    box.addView(icon, LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
     val texts = ui.column(gap = 0)
     texts.addView(ui.text(e.str(if (ready) "storyReady" else "storyGateTitle"), 17f, "#F6F3EA", bold = true))
     texts.addView(ui.text(missing ?: e.str("storyMeta"), 14f, if (ready) "#C3CEC8" else "#EADBB6"))
-    row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    box.addView(row)
-    box.addView(
-      ui.goldButton(e.str(if (ready) "storyRead" else "storyMakeUp"), 54, check = false) {
-        c.startActivity(Fallback.tonightIntent(c))
-        dismiss(c)
-      },
-      LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(54)),
-    )
+    box.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     return box
   }
 
@@ -834,6 +937,49 @@ object Overlay {
       background = iconCircle()
       val inner = if (vb >= 40f) (sizeDp * 0.9f).toInt() else (sizeDp * 0.5f).toInt()
       addView(ArtView(c, vb, vb, art), FrameLayout.LayoutParams(dp(inner), dp(inner), Gravity.CENTER))
+    }
+
+    /** ✕ on the answered card: a 44 dp target around a small glass circle. */
+    fun shutButton(label: String, onClick: () -> Unit) = TextView(c).apply {
+      text = "✕"
+      gravity = Gravity.CENTER
+      setTextColor(rgba("#F6F3EA"))
+      setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+      includeFontPadding = false
+      background = android.graphics.drawable.InsetDrawable(
+        GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Theme.lc(Color.argb(220, 14, 28, 24))); setStroke(dp(1), rgba("#A9B5AE", 0.3f)) },
+        dp(7),
+      )
+      contentDescription = label
+      setOnClickListener { onClick() }
+    }
+
+    /** One dua tab: its name over a gold line when it is the open one. Screen readers hear which one is selected. */
+    class Tab(val view: LinearLayout, val select: (Boolean) -> Unit)
+
+    fun tab(label: String): Tab {
+      val name = text(label, 14f, "#9AA8A1", lineHeight = 1.3f).apply {
+        gravity = Gravity.CENTER
+        textAlignment = View.TEXT_ALIGNMENT_CENTER
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+      }
+      val line = View(c).apply { setBackgroundColor(rgba("#F0CF85")) }
+      val view = LinearLayout(c).apply {
+        orientation = LinearLayout.VERTICAL
+        minimumHeight = dp(44)
+        isClickable = true
+        isFocusable = true
+        contentDescription = label
+        addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2)))
+      }
+      return Tab(view) { on ->
+        view.isSelected = on
+        name.setTextColor(rgba(if (on) "#F0CF85" else "#9AA8A1"))
+        name.typeface = if (on) semibold else regular
+        line.visibility = if (on) View.VISIBLE else View.INVISIBLE
+      }
     }
 
     /** A small gold text link (the third choice of a card). */
@@ -946,6 +1092,8 @@ object Overlay {
       }
       if (check) addView(ArtView(c, 24f, 24f, Arts.check(rgba("#14201B"))), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) })
       addView(text(label.replace("✓", "").trim(), 18f, "#14201B", bold = true))
+      minimumHeight = dp(heightDp)
+      setPadding(dp(10), dp(4), dp(10), dp(4))
       isClickable = true
       setOnClickListener { onClick() }
       contentDescription = label
@@ -959,6 +1107,9 @@ object Overlay {
       typeface = semibold
       includeFontPadding = false
       background = box(heightDp / 2, "#2E4A3F", 0.6f, "#A9B5AE", 0.3f)
+      minHeight = dp(heightDp)
+      minimumHeight = dp(heightDp)
+      setPadding(dp(10), dp(4), dp(10), dp(4))
       setOnClickListener { onClick() }
     }
 
@@ -987,26 +1138,25 @@ object Overlay {
       setOnClickListener { onClick() }
     }
 
-    fun undoButton(label: String, ms: Long, onClick: () -> Unit) = LinearLayout(c).apply {
+    fun undoButton(label: String, ms: Long, endsAt: Long, onClick: () -> Unit) = LinearLayout(c).apply {
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER
       dir(this)
       setPadding(dp(12), 0, dp(12), 0)
       background = box(20, "#000000", 0f, "#F0CF85", 0.55f)
-      addView(CountdownRing(c, ms), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(6) })
+      addView(CountdownRing(c, ms, endsAt), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(6) })
       addView(text(label, 14f, "#F0CF85"))
-      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40))
+      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44))
       setOnClickListener { onClick() }
     }
   }
 }
 
 /** The gold ring of «↶ تراجع» that runs down the seconds left to undo (D148); the number inside counts down too. */
-private class CountdownRing(c: Context, private val ms: Long) : View(c) {
+private class CountdownRing(c: Context, private val ms: Long, private val endsAt: Long) : View(c) {
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-  private val start = System.currentTimeMillis()
   private val anim = android.animation.ValueAnimator.ofFloat(1f, 0f).apply {
-    duration = ms
+    duration = (endsAt - System.currentTimeMillis()).coerceAtLeast(0L)
     interpolator = android.view.animation.LinearInterpolator()
     addUpdateListener { invalidate() }
   }
@@ -1022,7 +1172,7 @@ private class CountdownRing(c: Context, private val ms: Long) : View(c) {
   }
 
   override fun onDraw(canvas: Canvas) {
-    val f = (1f - (System.currentTimeMillis() - start).toFloat() / ms).coerceIn(0f, 1f)
+    val f = ((endsAt - System.currentTimeMillis()).toFloat() / ms).coerceIn(0f, 1f)
     val w = width.toFloat()
     val stroke = w / 9f
     paint.style = Paint.Style.STROKE

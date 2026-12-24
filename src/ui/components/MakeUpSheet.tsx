@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { dayName, orderMissed, splitRows, type MissedPrayer } from '@/features/habit/makeup';
@@ -62,6 +62,9 @@ function List({ hot, gate, today, onClose }: Omit<Props, 'visible'>) {
   const [rows] = useState<MissedPrayer[]>(() => orderMissed(useHabitStore.getState().qada));
   const [done, setDone] = useState<Set<number>>(new Set());
   const closing = useRef(false);
+  // Sideways there is room for the title, the button and the rows only; the rows scroll.
+  const { width, height } = useWindowDimensions();
+  const side = width > height;
   // The first make-up shows one short line with its source and where the next prayer is (F06).
   const [line, setLine] = useState<ReturnType<typeof takeCelebration>>(null);
 
@@ -122,6 +125,7 @@ function List({ hot, gate, today, onClose }: Omit<Props, 'visible'>) {
 
   return (
     <>
+      {side ? null : (
       <Svg width={200} height={70} viewBox="0 0 220 76">
         <Path d="M10 62C60 56 100 46 150 36" stroke={lc('#7A6546')} strokeWidth={4} fill="none" strokeLinecap="round" />
         <Path d="M46 56c-2 8-6 11-10 12-4-4-3-10 2-13 2-2 6-2 8 1z" fill={lc('#9C8A63')} />
@@ -130,17 +134,18 @@ function List({ hot, gate, today, onClose }: Omit<Props, 'visible'>) {
         <Path d="M146 40C152 24 172 20 186 28 176 42 158 46 146 40z" fill={lc('#8FD3AE')} />
         <Path d="M146 40C160 34 172 30 186 28" stroke={lc('#E2BD6B')} strokeWidth={2} fill="none" />
       </Svg>
+      )}
       <AppText accessibilityRole="header" style={styles.title}>
         {title}
       </AppText>
       {done.size && line ? <CelebrationCard line={line} pointer={pointer} /> : null}
-      {!done.size ? <AppText style={styles.body}>{t('qada.listBody')}</AppText> : null}
+      {!done.size && !side ? <AppText style={styles.body}>{t('qada.listBody')}</AppText> : null}
       {rows.length > 3 && count > 0 ? (
         <Pressable accessibilityRole="button" onPress={finishAll} style={[styles.btn, styles.allBtn]}>
           <AppText style={styles.btnText}>{confirmAll ? t('qada.doneAllConfirm', { n: localizeDigits(count, digits) }) : t('qada.doneAll')}</AppText>
         </Pressable>
       ) : null}
-      <ScrollView style={styles.rows} contentContainerStyle={styles.rowsContent} nestedScrollEnabled>
+      <ScrollView style={[styles.rows, side && { maxHeight: Math.max(120, height - 270) }]} contentContainerStyle={styles.rowsContent} nestedScrollEnabled>
         {shown.map((r) => {
           const isDone = done.has(r.id);
           const isHot = r.id === hot && !isDone;

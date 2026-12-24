@@ -28,6 +28,7 @@ export type NativeAnswer = {
 export type RecitationEvent = { state: 'loading' | 'playing' | 'ended' | 'error'; key: string; code: string };
 
 type Native = {
+  screenTurn(): number;
   canDrawOverlays(): boolean;
   canScheduleExact(): boolean;
   openOverlaySettings(): void;
@@ -62,6 +63,7 @@ type Native = {
 const native = Platform.OS === 'android' ? requireOptionalNativeModule<Native>('PrayerOverlay') : null;
 
 export const PrayerOverlay = {
+  screenTurn: (): number => native?.screenTurn?.() ?? 0,
   available: !!native,
   canDrawOverlays: () => native?.canDrawOverlays() ?? false,
   canScheduleExact: () => native?.canScheduleExact() ?? false,

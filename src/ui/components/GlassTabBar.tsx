@@ -1,9 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { usePathname } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/ui/components/AppText';
+import { useTodaySides } from '@/ui/components/todayLayout';
 import { colors, fonts, gradients, makeStyles } from '@/ui/theme';
 
 /**
@@ -12,9 +14,14 @@ import { colors, fonts, gradients, makeStyles } from '@/ui/theme';
  */
 export function GlassTabBar({ children, style, ...props }: ComponentProps<typeof View>) {
   const insets = useSafeAreaInsets();
+  // Sideways on Today the bar sits under the column of cards, not under the tree.
+  const { side, column, edge } = useTodaySides();
+  const { width } = useWindowDimensions();
+  const onToday = usePathname() === '/';
+  const inColumn = side && onToday ? { paddingStart: width - column - edge, paddingEnd: edge, paddingBottom: 8 + insets.bottom } : null;
   // expo-router's TabList merges its own row/space-between style; ours must come last.
   return (
-    <View {...props} pointerEvents="box-none" style={[style, styles.bar, { paddingBottom: 14 + insets.bottom }]}>
+    <View {...props} pointerEvents="box-none" style={[style, styles.bar, { paddingBottom: 14 + insets.bottom }, inColumn]}>
       <View style={styles.capsule}>{children}</View>
     </View>
   );

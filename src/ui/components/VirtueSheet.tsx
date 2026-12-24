@@ -40,7 +40,7 @@ export function VirtueSheet({ visible, onClose, surahName, virtues }: { visible:
       <AppText accessibilityRole="header" style={styles.title}>
         {t('virtue.title', { name: surahName })}
       </AppText>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+      <ScrollView nestedScrollEnabled style={styles.scroll} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
         {virtues.map((v, i) => (
           <View key={i} style={styles.card}>
             {v.part ? <AppText style={styles.part}>{en ? v.partEn : v.part}</AppText> : null}

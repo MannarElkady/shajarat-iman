@@ -18,6 +18,7 @@ import { useMotionStore } from '@/state/motionStore';
 import { AppText } from '@/ui/components/AppText';
 import { BeadCounter } from '@/ui/components/azkar/BeadCounter';
 import { CheckIcon, CrescentIcon, SunIcon } from '@/ui/components/Icons';
+import { useSideways } from '@/ui/components/prayerCard/CardFrame';
 import { ScreenBackground } from '@/ui/components/ScreenBackground';
 import { ScreenHeader } from '@/ui/components/SettingsList';
 import { colors, fixed, fonts, lc, makeStyles } from '@/ui/theme';
@@ -36,6 +37,8 @@ export default function AzkarScreen() {
   const { time } = useLocalSearchParams<{ time?: string }>();
   const [which, setWhich] = useState<AzkarTime>(() => (time === 'evening' || time === 'morning' ? time : defaultAzkarTime(new Date())));
   const scroll = useRef<ScrollViewInstance>(null);
+  // Sideways: the tabs join the title and the list takes two columns.
+  const side = useSideways();
   const named = (id: string) => (i18n.exists(`azkar.name_${id}`) ? t(`azkar.name_${id}`) : null);
   const show = (w: AzkarTime) => {
     setWhich(w);
@@ -84,11 +87,12 @@ export default function AzkarScreen() {
   const glow = which === 'morning' ? ['rgba(240,207,133,0.20)', 'rgba(240,207,133,0)'] : ['rgba(130,160,230,0.18)', 'rgba(130,160,230,0)'];
 
   return (
-    <ScreenBackground stars={which === 'evening'}>
+    <ScreenBackground stars={which === 'evening'} wide={side}>
       <LinearGradient colors={glow as [string, string]} style={styles.glow} pointerEvents="none" />
       <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
+        <View style={side ? styles.sideHead : styles.upright}>
         <ScreenHeader title={t('azkar.screenTitle')} backLabel={t('common.back')} />
-        <View style={styles.tabs} accessibilityRole="tablist">
+        <View style={[styles.tabs, side && styles.flex]} accessibilityRole="tablist">
           {(['morning', 'evening'] as const).map((w) => {
             const on = w === which;
             const evening = w === 'evening';
@@ -107,14 +111,17 @@ export default function AzkarScreen() {
             );
           })}
         </View>
+        </View>
+        {side ? null : (
         <View style={styles.subRow}>
           <View style={styles.pill} accessibilityLabel={t('azkar.ofCount', { n: L(doneN), m: L(total) })}>
             <AppText style={styles.pillText}>{t('azkar.ofCount', { n: L(doneN), m: L(total) })}</AppText>
           </View>
           <AppText style={styles.sub}>{t(which === 'morning' ? 'azkar.subMorning' : 'azkar.subEvening')}</AppText>
         </View>
+        )}
 
-        <ScrollView ref={scroll} contentContainerStyle={styles.scroll}>
+        <ScrollView ref={scroll} contentContainerStyle={[styles.scroll, side && styles.cols]}>
           {items.map((item) => {
             const name = itemName(item, language, digits, named);
             const arParts = itemParts(item, 'ar');
@@ -129,7 +136,7 @@ export default function AzkarScreen() {
                 onPress={() => tap(item)}
                 onLongPress={() => change((p) => ({ ...p, [which]: resetItem(p[which], item.id) }))}
                 delayLongPress={500}
-                style={[styles.box, itemDone && styles.boxDone]}
+                style={[styles.box, side && styles.half, itemDone && styles.boxDone]}
               >
                 <View style={styles.top}>
                   {name ? (
@@ -225,6 +232,10 @@ const styles = makeStyles(() =>
     pillText: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 19, color: colors.gold },
     flex: { flex: 1 },
     scroll: { gap: 12, paddingBottom: 12 },
+    upright: { gap: 10 },
+    sideHead: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+    cols: { flexDirection: 'row', flexWrap: 'wrap' },
+    half: { width: '48.5%' },
     box: { borderRadius: 18, borderWidth: 1, borderColor: 'rgba(169,181,174,0.2)', backgroundColor: colors.glass, padding: 14, gap: 8 },
     top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     boxDone: { opacity: 0.6 },

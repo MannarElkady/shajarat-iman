@@ -1,4 +1,9 @@
 {
+  "ios": {
+    "open": "Open the app",
+    "keepTitle": "Open the app to keep the adhan going",
+    "keepBody": "We will prepare the times for the coming days."
+  },
   "app": {
     "name": "Shajarat al-Iman"
   },
@@ -207,7 +212,10 @@
     "overlayShort": "Record your prayer with one tap from any app",
     "overlayTitle": "The prayer card over other apps",
     "nextExact": "Next: exact alarms",
-    "nextOverlay": "Next: the card over apps"
+    "nextOverlay": "Next: the card over apps",
+    "alarmTitle": "Alarms",
+    "alarmShort": "To hear the whole adhan",
+    "nextAlarm": "Next: alarms"
   },
   "city": {
     "title": "Choose your city",
@@ -224,6 +232,8 @@
     "adhanBody": "It is now time for {{prayer}} prayer"
   },
   "more": {
+    "notChanged": "The method did not change",
+    "notChangedHint": "No connection. Your current times are kept; try again when you are online.",
     "title": "Other settings",
     "prayerTimes": "Prayer times",
     "method": "Calculation method",
@@ -378,6 +388,7 @@
     "atTimeTag": "✓ At prayer time"
   },
   "sound": {
+    "fullAdhanRefused": "Allow alarms for this app in iPhone Settings",
     "title": "Adhan sound",
     "full": "Full adhan",
     "short": "Short (the takbir)",
@@ -908,6 +919,7 @@
   "widget": {
     "after": "in",
     "open": "Open the app to set your city",
+    "stale": "Open the app to refresh the times",
     "target": "Today's goal {{done}} of {{total}}",
     "next": "Next prayer",
     "left_zero": "none left today",
@@ -958,7 +970,8 @@
     "l4": "Your tree never wilts, and each day counts as met",
     "l5": "In Ramadan: we remind you afterwards of the days you didn't fast",
     "l6": "A quiet daily question: \"Are they over?\"",
-    "l7": "Private: never shown on the tree"
+    "l7": "Private: never shown on the tree",
+    "l1Ios": "No prayer reminders, and no cards"
   },
   "pauseAsk": {
     "channel": "Excused days question",
@@ -1085,7 +1098,8 @@
     "finishedEvening": "Evening azkar done",
     "dewNote": "A dew drop fell on your tree",
     "fireflyNote": "A firefly light landed on your tree",
-    "countA11y": "{{n}} of {{m}}. Tap to count, long press to start again"
+    "countA11y": "{{n}} of {{m}}. Tap to count, long press to start again",
+    "cardHintIos": "A card inside the app"
   },
   "more2": {
     "title": "Orchard",
@@ -1188,7 +1202,13 @@
     "inFile": "In the backup",
     "confirmNote": "The backup replaces this phone's data. Prayer times and alerts are set up again automatically.",
     "confirm": "Restore",
-    "restored": "Your tree is back"
+    "restored": "Your tree is back",
+    "remindTitle": "Save a copy of your tree",
+    "remindSub": "Your data is only on this phone",
+    "askTitle": "Did you save the file?",
+    "askNote": "We note the date only if it was saved.",
+    "askYes": "Yes, saved",
+    "askNo": "No"
   },
   "travel": {
     "title": "Travel mode",
@@ -1240,14 +1260,18 @@
   },
   "live": {
     "name": "Next prayer on the always-on display",
-    "hint": "Android 16 and later: the next prayer, its time and a countdown on the always-on display and the lock screen, in a quiet notification with no sound.",
+    "hint": "Android 16 and later: 30 minutes before each prayer, its name, time and the minutes left show on the always-on display and the lock screen, in a quiet notification with no sound.",
     "title": "{{name}} {{time}}",
-    "body": "Next prayer",
+    "underMany": "Less than {{n}} minutes",
+    "underFew": "Less than {{n}} minutes",
+    "underLast": "Less than {{n}} minutes, get ready to pray",
     "channel": "Next prayer",
     "allowed": "Live notifications are allowed for this app.",
     "notAllowed": "Live notifications are not allowed for this app, so the next prayer won't show on the always-on display.",
     "open": "Open Live notification settings",
-    "samsung": "On Samsung: Settings → Notifications → Live notifications, allow this app so it shows in the Now Bar. On some One UI 8 builds: Developer options → \"Live notifications for all apps\"."
+    "samsung": "On Samsung: Settings → Notifications → Live notifications, allow this app so it shows in the Now Bar. On some One UI 8 builds: Developer options → \"Live notifications for all apps\".",
+    "nameIos": "Next prayer on the lock screen",
+    "hintIos": "A live card with the next prayer, its time and a countdown, on the lock screen and around the camera. It shows if you open the app in the last 30 minutes before a prayer."
   },
   "excusedCard": {
     "eyebrow": "Excused days",
@@ -1273,7 +1297,8 @@
     "library": "Library",
     "duas": "Duas:",
     "save": "Save the hadith",
-    "saved": "Saved"
+    "saved": "Saved",
+    "subIos": "An agreed-upon hadith every day"
   },
   "virtue": {
     "mark": "Virtue",
@@ -1282,5 +1307,28 @@
     "narrator": "Narrator: {{name}}",
     "openSource": "Source ↗",
     "openHadith": "Explanation ›"
+  },
+  "tree": {
+    "act": {
+      "leaf": "New leaf · {{prayer}}",
+      "golden": "Golden vein · {{prayer}} made up",
+      "leaflet": "New leaflet · {{sunnah}}",
+      "sunBlossom": "Sun flower · Duha",
+      "starLeaf": "Star leaf · Qiyam",
+      "lantern": "New lantern · a day fasted",
+      "blossom": "Blossom and a new root · your story",
+      "readDay": "New roots · today's reading",
+      "juz": "A lit root · Juz {{n}}",
+      "khatma": "The khatma pomegranate · the whole Quran",
+      "fruit": "New fruit",
+      "dew": "Morning dew · morning azkar",
+      "firefly": "Evening lights · evening azkar"
+    }
+  },
+  "fail": {
+    "app": "The app could not open",
+    "page": "This page could not open",
+    "safe": "Your records and your tree are safe on your phone.",
+    "retry": "Try again"
   }
 }

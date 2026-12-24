@@ -187,3 +187,20 @@ describe('undo time (D148)', () => {
     expect(alerts.undoWhen(60, 'en')).toBe('1 minute');
   });
 });
+
+describe('the adhan planned far ahead', () => {
+  const day = days[0];
+  const now = day.fajr - MIN;
+  const full = buildCardPlan(now, days, { logged: new Set() });
+  const long = buildCardPlan(now, days, { logged: new Set(), quietDays: 30 });
+
+  it('leaves the first 3 days as they were', () => {
+    expect(long.filter((c) => !c.far)).toEqual(full);
+  });
+  it('then plans one adhan card for each prayer, up to 30 days', () => {
+    const far = long.filter((c) => c.far);
+    expect(far.every((c) => c.kind === 'adhan' && c.atMs > now + 3 * 24 * 60 * MIN && c.atMs <= now + 30 * 24 * 60 * MIN)).toBe(true);
+    expect(new Set(long.map((c) => c.id)).size).toBe(long.length);
+    expect(long.filter((c) => c.kind === 'adhan')).toHaveLength(150);
+  });
+});

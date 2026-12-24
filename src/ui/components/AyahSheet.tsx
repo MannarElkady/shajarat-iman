@@ -80,7 +80,7 @@ export function AyahSheet({ content, surahName, ayah, showTranslation, onClose, 
             <AppText style={styles.closeText}>×</AppText>
           </Pressable>
         </View>
-        <ScrollView style={{ maxHeight: height * 0.72 }} contentContainerStyle={styles.scroll}>
+        <ScrollView nestedScrollEnabled style={{ maxHeight: height * 0.72 }} contentContainerStyle={styles.scroll}>
           <View style={styles.ayahCard}>
             <AppText style={styles.ayah}>
               {content.ar[i]}

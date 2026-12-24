@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>حركة شجرة الإيمان</title>
+<meta name="claude:search" content="Animated design page, in Arabic, for a prayer app's living tree. A phone mock-up shows the tree with roots moving in the wind; buttons play the motion for each deed (prayer, made-up prayer, sunnah, story, Quran, azkar), a slider changes the tree's age, and lower sections explain each motion, the first days and the roots. Night green and gold. Also: tree animation prototype, motion spec.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#071512;--panel:#0F1F1B;--ink:#EDEBE3;--soft:#B3BFB8;--gold:#F0CF85;--leaf:#8FD3AE;--line:rgba(143,211,174,.18)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+header,main>section{max-width:1200px;margin:0 auto;padding:0 20px}
+header{padding-top:32px;padding-bottom:20px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.2;margin:0 0 8px;font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.3;margin:0 0 6px}
+p{margin:0 0 14px;max-width:66ch;color:var(--soft)}
+main>section{padding-block:36px}
+main>section+section{border-top:1px solid var(--line)}
+#stage{display:grid;grid-template-columns:390px minmax(0,1fr);gap:36px;align-items:start;padding-top:0}
+canvas{display:block}
+#phone{width:390px;max-width:100%;aspect-ratio:390/844;border-radius:38px;box-shadow:0 0 0 8px #14241f,0 0 0 9px #2a4038,0 24px 70px #000a}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:600;margin-bottom:8px;padding:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:15px;min-height:44px;padding:6px 15px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--leaf)}
+button[aria-pressed=true]{background:var(--gold);color:#14201B;border-color:var(--gold);font-weight:600}
+:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
+input[type=range]{width:100%;height:44px;accent-color:var(--gold);margin:0}
+output{color:var(--gold);font-weight:600;font-variant-numeric:tabular-nums}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+figure{margin:0}
+figure canvas,figure img{width:100%;height:auto;border-radius:20px;background:#0A1817;display:block}
+figcaption{padding:10px 4px 0;font-size:15px;color:var(--soft)}
+figcaption b{color:var(--ink);display:block}
+#why{margin:12px 0 0;min-height:54px}
+#guessBox{margin-top:26px;padding:20px 22px;background:var(--panel);border-radius:22px}
+#guess{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#answer{font-size:20px;font-weight:600;color:var(--gold);min-height:34px}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;margin:12px 0 0}
+dl div{padding:13px 0;border-bottom:1px solid var(--line)}
+dt{font-weight:600;color:var(--gold)}
+dd{margin:0;color:var(--soft)}
+@media(max-width:900px){#stage{grid-template-columns:minmax(0,1fr);justify-items:center}#controls{width:100%}.four{grid-template-columns:repeat(2,minmax(0,1fr))}dl{grid-template-columns:minmax(0,1fr)}}
+.shot header,.shot #controls,.shot main>section:not(#stage){display:none}
+.shot #stage{display:block;padding:0;margin:0;max-width:none}
+.shot #phone{border-radius:0;box-shadow:none;width:390px;max-width:none}
+</style>
+</head>
+<body>
+<header>
+<h1>حركة شجرة الإيمان</h1>
+<p>كل عمل ينمو في مكانه من الشجرة: الصلاة في الأغصان، والقرآن والقصص في الجذور. اختر عملًا لترى حركته، وحرّك الشريط لترى الشجرة تكبر. البيانات هنا مثال لشخص واحد.</p>
+</header>
+<main>
+<section id="stage">
+<canvas id="phone" role="img" aria-label="شاشة اليوم في التطبيق وفيها الشجرة المتحركة"></canvas>
+<div id="controls">
+<fieldset><legend>عمر الشجرة: <output id="ageText"></output></legend>
+<input id="age" type="range" min="0" max="6" step="1" value="3" aria-label="عمر الشجرة"></fieldset>
+<fieldset><legend>عمل جديد</legend><div class="row" id="deeds"></div><p id="why" role="status"></p></fieldset>
+<fieldset><legend>لحظة الحركة: <output id="timeText"></output></legend>
+<input id="time" type="range" min="0" max="3000" step="10" value="0" dir="ltr" aria-label="لحظة الحركة"></fieldset>
+<fieldset><legend>العرض</legend><div class="row">
+<button id="light" aria-pressed="false">الوضع الفاتح</button>
+<button id="still" aria-pressed="false">بلا حركة</button>
+<button id="pause" aria-pressed="false">إيقاف مؤقت</button>
+</div></fieldset>
+<div id="guessBox"><h2>خمّن العمل</h2><p>شاهد الحركة بلا اسم. إن عرفت العمل من حركته وحدها فقد نجح التصميم.</p><div id="guess"><button id="guessGo">شغّل حركة</button><button id="guessShow">أظهر الجواب</button><div id="answer" role="status"></div></div></div>
+</div>
+</section>
+<section><h2>الأيام الأولى</h2><p>نبتة صغيرة حيّة من اليوم الأول: كل غصن خارج من الجذع، ولا شيء معلّق في الهواء.</p><div class="four" id="first"></div></section>
+<section><h2>متى تظهر الزهرة والثمرة، وأين؟</h2><p>كل زهرة جزء قرأته من قصة. تظهر على غصن قصتها بترتيب القراءة: الأولى أقرب إلى الجذع، وكل جديدة بعدها نحو الطرف، مرة عن يمين الغصن ومرة عن يساره. والثمرة إنجاز، مثل ختمة كاملة أو مئة صلاة أو إتمام قصة، وتتدلّى بساقها من غصن. أما الجزء من القرآن فأثره في الجذور وحدها. والندى واليراعات يستقران على الأوراق وحدها.</p><div class="four three" id="where"></div></section>
+<section><h2>الورقة الذابلة</h2><p>الصلاة الفائتة ورقتها ذابلة متدلّية، وتبقى كذلك مهما طال الوقت حتى تُقضى. عندها ترتفع وتخضرّ ويجري فيها عِرق ذهبي.</p><div class="four three" id="wilt"></div></section>
+<section><h2>الجذور</h2><p>الجذران الكبيران ثلاثون قطعة، قطعة لكل جزء من القرآن: الأيمن من ١ إلى ١٥ والأيسر من ١٦ إلى ٣٠. يضيء الجزء قطعته فقط، وحين تكتمل الثلاثون تحمل الشجرة رمانة الختمة. ولكل جزء من قصة جُذير، ولكل يوم قراءة شعيرات دقيقة.</p><div class="four" id="rootRow"></div></section>
+
+<section><h2>رمانة الختمة</h2><p>لا ثمرة للقرآن إلا بختمة كاملة. مكانها في وسط الشجرة محجوز من البداية، فإذا اكتملت الأجزاء الثلاثون ظهرت فيه، ولم تتحرك ثمرة أخرى.</p><div class="four three" id="khatmaRow"></div></section>
+<section><h2>معنى كل حركة</h2><dl id="meaning"></dl></section>
+<section><h2>قبل وبعد</h2><p>الصورتان الأوليان من التطبيق الحالي، والأخريان من هذا التصميم في العمر نفسه وبالوضع الفاتح.</p><div class="four" id="beforeAfter"><figure><img src="before-day1.jpg" width="540" height="748" alt="الشجرة الحالية في اليوم الأول: جذع أملس وأغصان لا تتصل به"><figcaption><b>الآن: اليوم الأول</b>أغصان معلّقة بجانب الجذع.</figcaption></figure><figure><img src="before-day30.jpg" width="540" height="748" alt="الشجرة الحالية بعد ثلاثين يومًا"><figcaption><b>الآن: بعد شهر</b>جذع مخروطي وثمار بلا سيقان.</figcaption></figure></div></section>
+</main>
+<script src="dist/engine.js"></script>
+<script src="render.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const AGES = [1, 3, 7, 14, 30, 100, 365];
+const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+const NAMES = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+const TIMES = { fajr: '٥:٠٤', dhuhr: '١١:٥٣', asr: '٢:٤١', maghrib: '٥:٠٢', isha: '٦:٢٥' };
+// [scene, button, what moves]
+const DEEDS = [
+  ['leaf', 'صلاة', 'يضيء اسم الصلاة، ويخرج منه نور ذهبي إلى غصنها، يجري إلى طرفه فتتفتّح الورقة.'],
+  ['golden', 'قضاء صلاة', 'الورقة الذابلة ترتفع وتخضرّ، ثم يجري الذهب في عِرقها.'],
+  ['leaflet', 'سنّة راتبة', 'وريقة صغيرة تبرز بجانب أوراق الصلاة، بلا نور يسافر.'],
+  ['sunBlossom', 'الضحى', 'شعاع دافئ ينزل من أعلى اليمين، وتتفتّح زهرة الشمس حيث يصل.'],
+  ['starLeaf', 'قيام الليل', 'تخفت السماء، ويسقط نجم ليصير ورقة نجمية في أعلى الشجرة.'],
+  ['lantern', 'صيام يوم', 'فانوس ينزل بخيطه من غصن، يتأرجح مرتين ثم يضيء.'],
+  ['blossom', 'جزء من قصة', 'نور من بطاقة القصة يُنبت جُذيرًا جديدًا، ثم يصعد الجذع إلى غصن القصة، فتخرج منه ساق في طرفها برعم يتفتّح زهرة.'],
+  ['readDay', 'قراءة اليوم', 'قطرات نور تغوص من العشب إلى التربة فتنتشر شعيرات الجذور.'],
+  ['juz', 'إتمام جزء', 'نور من بطاقة القرآن ينزل إلى قطعة هذا الجزء في الجذر، فتمتلئ ذهبًا من أولها إلى آخرها، وتلمع معها الأجزاء التي قرأتها. يبقى النور في الجذور ولا يصعد.'],
+  ['khatma', 'ختمة كاملة', 'تضيء القطع الثلاثون واحدة بعد واحدة، ثم يصعد نورها كله إلى غصن، فتنضج ثمرة الختمة: رمانة حمراء بتاج ذهبي، وهي أكبر ثمار الشجرة ولا يشبهها غيرها.'],
+  ['fruit', 'إنجاز آخر', 'تنزل ساق من الغصن، وتكبر الثمرة في طرفها فينحني الغصن تحتها ثم يستقر.'],
+  ['dew', 'أذكار الصباح', 'ضوء الفجر يمرّ من اليمين إلى اليسار، فيتجمّع الندى فوق الأوراق وتنحني تحته. ثم تتدحرج ست قطرات إلى أطراف أوراقها وتسقط، وتبقى واحدة.'],
+  ['firefly', 'أذكار المساء', 'سبع يراعات مضيئة تطير من العشب، وتهبط كل واحدة على ورقة وتطوي جناحيها. ثم تطير ست، وتبقى واحدة.'],
+  ['three', 'خمسة أعمال معًا', 'ثلاث حركات واحدة بعد واحدة، والأذكار ترافقها دائمًا.'],
+];
+const ADD = { three: ['leaf', 'golden', 'blossom', 'leaflet', 'dew'] };
+const captionOf = (act, more) => {
+  const id = act.el.id;
+  const p = NAMES[Object.keys(NAMES).find((k) => id.endsWith(':' + k))];
+  const n = /juz_(\d+)/.exec(id)?.[1];
+  const text = {
+    leaf: `ورقة جديدة · صلاة ${p}`, golden: `عِرق ذهبي · قضاء ${p}`, leaflet: 'وريقة جديدة · سنّة المغرب', sunBlossom: 'زهرة شمس · صلاة الضحى',
+    starLeaf: 'ورقة نجمية · قيام الليل', lantern: 'فانوس جديد · صيام يوم', blossom: 'زهرة وجذر جديد · من قصتك', readDay: 'جذور جديدة · قراءة اليوم',
+    juz: `جذر مضيء · الجزء ${ar(n)}`,
+    fruit: id.includes('khatma') ? 'رمانة الختمة · القرآن كاملًا' : 'ثمرة جديدة',
+    dew: 'ندى الصباح · أذكار الصباح', firefly: 'أنوار المساء · أذكار المساء',
+  }[act.kind];
+  return more ? `${text} · +${ar(more)}` : text;
+};
+
+const state = { day: 14, scene: 'idle', start: null, seek: null, light: false, still: matchMedia('(prefers-reduced-motion: reduce)').matches, paused: false, caption: true, clock: 0 };
+let show;
+let answers = {};
+
+function build(day, add, o) {
+  const make = (extra, hide) => Tree.buildLiving(Tree.sample(day, extra, o), hide);
+  const res = Math.min(3, devicePixelRatio || 1) >= 2 ? 2.5 : 2;
+  if (!add.length) return new Show(null, make([]), res).ready(() => null);
+  return new Show(make([], undefined), make(add), res).ready((hide) => make(add, hide));
+}
+function load(scene, play = true) {
+  state.scene = scene;
+  const add = scene === 'idle' ? [] : ADD[scene] || [scene];
+  // The leaf that will be made up was missed before; the khatma has 29 juz behind it.
+  const o = { missed: add.includes('golden'), juz: scene === 'khatma' ? 29 : undefined };
+  const day = Math.max(state.day, add.includes('golden') ? 7 : 1);
+  if (scene === 'golden' || scene === 'three') {
+    const make = (extra, hide) => Tree.buildLiving(Tree.sample(day, extra, o), hide);
+    const before = Tree.sample(day, [], { missed: true });
+    show = new Show(Tree.buildLiving(before), make(add), 2.5).ready((hide) => make(add, hide));
+  } else show = build(day, add, o);
+  state.start = play && show.end ? performance.now() : null;
+  state.seek = null;
+  answers = show.after.elements;
+  $('time').max = Math.max(3000, show.end);
+  for (const b of $('deeds').children) b.setAttribute('aria-pressed', String(b.dataset.s === scene));
+  $('why').textContent = state.caption ? DEEDS.find(([s]) => s === scene)?.[2] || '' : '';
+  $('ageText').textContent = `اليوم ${ar(day)}`;
+}
+
+/** The app around the tree: sky, names, goal and cards (places from the approved Today design). */
+function rounded(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function text(ctx, s, x, y, size, color, weight = 400, align = 'center') {
+  ctx.font = `${weight} ${size}px "IBM Plex Sans Arabic", sans-serif`;
+  ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.direction = 'rtl'; ctx.fillStyle = color;
+  ctx.fillText(s, x, y);
+}
+const TOP = 40;
+function sky(ctx, w, h, lit) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  (lit ? ['#F6EAD2', '#F4F1E8', '#E7EFE6'] : ['#061114', '#0A1817', '#0D1511']).forEach((c, i) => g.addColorStop(i / 2, c));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  const r = Tree.randomFor('sky');
+  for (let i = 0; i < 44; i++) { ctx.fillStyle = lit ? '#B8862F' : '#E6F0EB'; ctx.globalAlpha = 0.1 + r() * 0.35; ctx.beginPath(); ctx.arc(r() * w, r() * 470, 0.4 + r() * 0.8, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+function names(ctx, lit, glow, prayed, waits) {
+  ctx.strokeStyle = lit ? 'rgba(140,96,30,.35)' : 'rgba(240,207,133,.32)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(195, 300, 140, 170, 0, 0, 7); ctx.stroke();
+  for (const [p, [x, y]] of Object.entries(Tree.NAMES)) {
+    const done = prayed.has(p);
+    const a = glow[p] || 0;
+    if (a > 0) { const g = ctx.createRadialGradient(x, y, 10, x, y, 78); g.addColorStop(0, `rgba(255,214,130,${0.75 * a})`); g.addColorStop(1, 'rgba(255,214,130,0)'); ctx.fillStyle = g; ctx.fillRect(x - 80, y - 80, 160, 160); }
+    rounded(ctx, x - 49, y - 23, 98, 46, 23);
+    if (done) { const g = ctx.createLinearGradient(x - 49, y - 23, x + 49, y + 23); g.addColorStop(0, '#2F8A64'); g.addColorStop(1, '#1D5A43'); ctx.fillStyle = g; } else ctx.fillStyle = lit ? 'rgba(244,241,232,.94)' : 'rgba(10,22,19,.9)';
+    ctx.fill();
+    ctx.strokeStyle = a > 0 ? `rgba(240,207,133,${0.45 + 0.55 * a})` : lit ? 'rgba(60,86,74,.45)' : 'rgba(169,181,174,.45)'; ctx.lineWidth = 1 + a;
+    if (!done || a > 0) ctx.stroke();
+    text(ctx, NAMES[p] + (done ? ' ✓' : ''), x, y - 8, 14, done ? '#F6F3EA' : lit ? '#1B2E27' : '#EDEBE3', 600);
+    text(ctx, TIMES[p], x, y + 10, 12, done ? '#D6EEE2' : lit ? '#46574F' : '#B3BFB8');
+  }
+}
+function cards(ctx, lit) {
+  const ink = lit ? '#1B2E27' : '#EDEBE3';
+  rounded(ctx, 96, 527, 198, 28, 14); ctx.fillStyle = lit ? 'rgba(244,241,232,.7)' : 'rgba(10,20,16,.55)'; ctx.fill();
+  text(ctx, 'اليوم: صلاتان من صلواتك', 195, 541, 15, ink, 600);
+  for (const [y, h, a, b] of [[592, 64, 'قصة اليوم', 'الجزء التالي من القصة'], [666, 60, 'وردك من القرآن', 'تابع من حيث وقفت']]) {
+    rounded(ctx, 22, y, 346, h, 20); ctx.fillStyle = lit ? 'rgba(255,253,247,.9)' : 'rgba(18,34,28,.86)'; ctx.fill();
+    ctx.strokeStyle = lit ? 'rgba(140,96,30,.3)' : 'rgba(226,189,107,.25)'; ctx.lineWidth = 1; ctx.stroke();
+    text(ctx, a, 350, y + h / 2 - 11, 15, ink, 600, 'right');
+    text(ctx, b, 350, y + h / 2 + 12, 13, lit ? '#46574F' : '#B3BFB8', 400, 'right');
+  }
+}
+function tabs(ctx, lit) {
+  ctx.fillStyle = lit ? '#FBF8F0' : '#0B1613'; ctx.fillRect(0, 746, 390, 60);
+  [['اليوم', 325], ['رحلتي', 195], ['البستان', 65]].forEach(([s, x], i) => text(ctx, s, x, 773, 13, i ? (lit ? '#46574F' : '#B3BFB8') : lit ? '#6B4A10' : '#F0CF85', i ? 400 : 600));
+}
+function caption(ctx, c, lit) {
+  const s = captionOf(c.act, c.more);
+  ctx.save(); ctx.globalAlpha = c.a;
+  ctx.font = '600 14px "IBM Plex Sans Arabic", sans-serif';
+  const w = ctx.measureText(s).width + 24;
+  rounded(ctx, 195 - w / 2, 478, w, 28, 14); ctx.fillStyle = lit ? 'rgba(255,253,247,.9)' : 'rgba(12,24,20,.78)'; ctx.fill();
+  text(ctx, s, 195, 492.5, 14, lit ? '#6B4A10' : '#F0CF85', 600);
+  ctx.restore();
+}
+
+const phone = $('phone');
+function fit(c, w, h) {
+  const d = Math.min(3, devicePixelRatio || 1);
+  if (c.width !== w * d) { c.width = w * d; c.height = h * d; }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  return ctx;
+}
+function paint(t, ms) {
+  const ctx = fit(phone, 390, 844);
+  const lit = state.light;
+  Tree.setScheme(lit ? 'light' : 'night');
+  sky(ctx, 390, 844, lit);
+  ctx.save(); ctx.translate(0, TOP);
+  const glow = show.draw(ctx, state.still ? null : t, state.still ? null : ms);
+  const prayed = new Set(show.after.elements.filter((e) => e.look?.glow && !(e.kind === 'leaf' && e.id.endsWith('isha') && ms !== null && ms < 1500)).map((e) => e.id.split(':')[2]));
+  names(ctx, lit, glow, prayed);
+  cards(ctx, lit);
+  tabs(ctx, lit);
+  const c = ms === null || state.still || !state.caption ? null : show.caption(ms);
+  if (c) caption(ctx, c, lit);
+  ctx.restore();
+}
+
+/** Small trees side by side. They move too, but only while they are on screen. */
+const minis = [];
+function mini(host, day, label, note, o = {}) {
+  const f = document.createElement('figure');
+  const c = document.createElement('canvas');
+  c.width = 390; c.height = o.roots ? 600 : 540; c.setAttribute('role', 'img'); c.setAttribute('aria-label', label);
+  const cap = document.createElement('figcaption');
+  const b = document.createElement('b'); b.textContent = label; cap.append(b, note);
+  f.append(c, cap); host.append(f);
+  minis.push({ c, day, o, on: false, light: null });
+}
+function paintMini(m, t) {
+  const lit = m.o.light || state.light;
+  Tree.setScheme(lit ? 'light' : 'night');
+  if (!m.pic || m.light !== lit) {
+    m.pic = new Picture(Tree.buildLiving(Tree.sample(m.day, m.o.add || [], m.o)), 2); m.light = lit;
+  }
+  const h = m.o.roots ? 600 : 540;
+  const ctx = fit(m.c, 390, h);
+  sky(ctx, 390, 844, lit);
+  ctx.save();
+  if (m.o.roots) ctx.translate(0, -215);
+  else if (m.o.zoom) { ctx.translate(m.o.up ? 235 : 195, m.o.up ? 270 : 470); ctx.scale(m.o.zoom, m.o.zoom); ctx.translate(-195, -519 + (m.o.up || 0)); }
+  else ctx.translate(0, -60);
+  m.pic.draw(ctx, t); m.pic.ambient(ctx, t);
+  ctx.restore();
+  Tree.setScheme(state.light ? 'light' : 'night');
+}
+[[1, 'اليوم الأول', 'ورقة واحدة وبرعم لكل صلاة.'], [3, 'اليوم الثالث', 'غصنان يطولان.'], [7, 'أول أسبوع', 'أول ثمرة وأول زهرة.'], [14, 'أسبوعان', 'الجذع يعلو ويخشوشن.']].forEach(([d, a, b]) => mini($('first'), d, a, b, { zoom: 1.6 }));
+[[14, 'ثلاثة أجزاء', 'ثلاث زهور على غصن القصة الأولى.'], [30, 'سبعة أجزاء', 'غصن ثانٍ وثالث يزهران.'], [45, 'أحد عشر جزءًا', 'كل زهرة بساقها، وكل ثمرة بساقها.']].forEach(([d, a, b]) => mini($('where'), d, a, b, { zoom: d < 30 ? 2.6 : 2, up: d < 30 ? 130 : 170 }));
+[[14, 'صلاة فائتة', 'ورقة ذابلة بين الأوراق.', { missed: true }], [14, 'بعد القضاء', 'الورقة نفسها خضراء بعِرق ذهبي.', { add: ['golden'] }], [60, 'بعد شهرين', 'الذابلة تبقى حتى تُقضى.', { missed: true }]].forEach(([d, a, b, o]) => mini($('wilt'), d, a, b, { zoom: d < 30 ? 3.4 : 1.9, up: d < 30 ? 105 : 170, ...o }));
+[[0, 'قبل البداية'], [5, 'خمسة أجزاء'], [15, 'نصف القرآن'], [30, 'القرآن كاملًا']].forEach(([n, a]) => mini($('rootRow'), 120, a, `${ar(n)} من ٣٠ قطعة مضيئة.`, { juz: n, roots: true }));
+[[60, 'تسعة وعشرون جزءًا', 'الجذور مضيئة إلا قطعة واحدة، ولا رمانة بعد.', 29], [60, 'ختمة كاملة', 'رمانة واحدة في وسط الشجرة.', 30], [365, 'بعد سنة', 'تظل واضحة بين كل الثمار.', 30]].forEach(([d, a, b, juz]) => mini($('khatmaRow'), d, a, b, { zoom: d < 100 ? 2.6 : 2, up: d < 100 ? 175 : 235, juz }));
+[[1, 'الجديد: اليوم الأول', 'كل غصن خارج من الجذع.'], [30, 'الجديد: بعد شهر', 'خشب وزهور وثمار بسيقانها.']].forEach(([d, a, b]) => mini($('beforeAfter'), d, a, b, { light: true }));
+const io = new IntersectionObserver((es) => es.forEach((e) => { const m = minis.find((x) => x.c === e.target); if (m) { m.on = e.isIntersecting; if (m.on) paintMini(m, state.still ? null : state.clock); } }));
+minis.forEach((m) => io.observe(m.c));
+
+let last = performance.now();
+function tick(now) {
+  if (!state.paused) state.clock += Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (state.seek === null) {
+    let ms = null;
+    if (state.start !== null) {
+      if (state.paused) state.start = now - (state.at || 0);
+      ms = now - state.start; state.at = ms;
+      const end = show.end + (show.plan.queue.length && show.plan.azkar.length ? 1700 : 300);
+      if (ms > end) { state.start = null; ms = null; }
+      else { $('time').value = ms; stamp(ms); }
+    }
+    paint(state.clock, ms);
+    if (!state.still && !state.paused) minis.forEach((m) => m.on && paintMini(m, state.clock));
+  }
+  if (!shot) requestAnimationFrame(tick);
+}
+const stamp = (ms) => { $('timeText').textContent = `${ar((ms / 1000).toFixed(1)).replace('.', '٫')} ثانية`; };
+
+DEEDS.forEach(([s, name, why]) => {
+  const b = document.createElement('button'); b.textContent = name; b.dataset.s = s;
+  b.onclick = () => { state.caption = true; $('answer').textContent = ''; load(s); }; $('deeds').append(b);
+  const d = document.createElement('div'); const dt = document.createElement('dt'); const dd = document.createElement('dd');
+  dt.textContent = name; dd.textContent = why; d.append(dt, dd); $('meaning').append(d);
+});
+$('age').oninput = (e) => { state.day = AGES[e.target.value]; load('idle'); };
+$('time').oninput = (e) => { if (!show.end) return; state.seek = +e.target.value; stamp(state.seek); paint(state.clock, state.seek); };
+$('time').onchange = () => { if (state.seek !== null) { state.start = performance.now() - state.seek; state.at = state.seek; state.seek = null; if (!state.paused) { state.paused = true; $('pause').setAttribute('aria-pressed', 'true'); } } };
+const toggle = (id, key, after) => { $(id).setAttribute('aria-pressed', String(state[key])); $(id).onclick = () => { state[key] = !state[key]; $(id).setAttribute('aria-pressed', String(state[key])); after?.(); }; };
+toggle('light', 'light', () => { Tree.setScheme(state.light ? 'light' : 'night'); load(state.scene); minis.forEach((m) => m.on && paintMini(m, state.still ? null : state.clock)); });
+toggle('still', 'still', () => minis.forEach((m) => m.on && paintMini(m, state.still ? null : state.clock)));
+toggle('pause', 'paused');
+let secret = null;
+$('guessGo').onclick = () => {
+  const pool = DEEDS.filter(([s]) => s !== 'three' && s !== secret);
+  secret = pool[Math.floor(Math.random() * pool.length)][0];
+  $('answer').textContent = ''; state.caption = false; load(secret);
+  for (const b of $('deeds').children) b.setAttribute('aria-pressed', 'false');
+  phone.scrollIntoView({ block: 'center', behavior: state.still ? 'auto' : 'smooth' });
+};
+$('guessShow').onclick = () => { $('answer').textContent = secret ? DEEDS.find(([s]) => s === secret)[1] : 'شغّل حركة أولًا.'; };
+
+const shot = location.hash === '#shot';
+if (shot) document.documentElement.classList.add('shot');
+window.scene = (name, o = {}) => { if (o.day) state.day = o.day; if (o.theme) state.light = o.theme === 'light'; state.still = false; Tree.setScheme(state.light ? 'light' : 'night'); load(name, false); };
+window.seek = (ms) => { state.seek = ms; paint(ms / 1000 + 3, show.end ? ms : null); return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(true)))); };
+load('idle');
+stamp(0);
+const go = () => { window.treeReady = true; if (shot) paint(0, null); else requestAnimationFrame(tick); };
+// Canvas text needs the font: load it, but never wait long for it.
+Promise.race([Promise.all(['400', '600'].map((w) => document.fonts.load(`${w} 14px "IBM Plex Sans Arabic"`, 'صلاة'))), new Promise((r) => setTimeout(r, 2500))]).then(go, go);
+}
+</script>
+</body>
+</html>

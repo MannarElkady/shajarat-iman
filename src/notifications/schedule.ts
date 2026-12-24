@@ -30,6 +30,8 @@ export type PlannedCard = {
   kind: CardKind;
   atMs: number;
   windowEndMs: number;
+  /** Planned far ahead: the adhan alone, with nothing that depends on what happens until then. */
+  far?: boolean;
 };
 
 export type CardOptions = {
@@ -41,6 +43,8 @@ export type CardOptions = {
   maxReasks?: number;
   /** How far ahead to plan (F07: 3 days). */
   days?: number;
+  /** Past `days`, plan the adhan alone up to this many days, in case the app cannot plan again in time. */
+  quietDays?: number;
   /** Anchor times ('HH:mm') per prayer (D33): an «موعدك مع…» card at that time. */
   anchorTimes?: Partial<Record<Prayer, string | null>>;
   /** The mosque's Jumu'ah time ('HH:mm', D94); null = the Dhuhr time. */
@@ -56,6 +60,7 @@ export const cardKey = (date: string, prayer: string) => `${date}|${prayer}`;
  * re-asks at the chosen interval until the next adhan (the window end), and the follow-up the
  * chosen minutes before the window ends (it replaces the nearest re-ask). Each part can be off.
  * Answered prayers get none; nothing is planned in the past or after the window.
+ * With `quietDays`, the prayers past `days` get their adhan card only.
  */
 export function buildCardPlan(now: number, days: DayTimes[], opts: CardOptions): PlannedCard[] {
   const base: PrayerAlerts = {
@@ -64,11 +69,13 @@ export function buildCardPlan(now: number, days: DayTimes[], opts: CardOptions):
     ...(opts.reaskEveryMin ? { reaskEvery: opts.reaskEveryMin } : {}),
   };
   const maxReasks = opts.maxReasks ?? Infinity;
-  const horizon = now + (opts.days ?? 3) * 24 * 60 * MIN;
+  const fullDays = opts.days ?? 3;
+  const horizon = now + fullDays * 24 * 60 * MIN;
+  const last = now + Math.max(fullDays, opts.quietDays ?? 0) * 24 * 60 * MIN;
   const out: PlannedCard[] = [];
 
   for (const e of timeline(days)) {
-    if (e.at > horizon) break;
+    if (e.at > last) break;
     const day = days.find((d) => d.date === e.date)!;
     const end = windowEnd(day, e.prayer);
     const key = cardKey(e.date, e.prayer);
@@ -87,6 +94,10 @@ export function buildCardPlan(now: number, days: DayTimes[], opts: CardOptions):
       if (atMs > now) out.push({ id: `${key}|${kind}${n || ''}`, key, date: e.date, prayer: e.prayer, kind, atMs, windowEndMs: end });
     };
 
+    if (e.at > horizon) {
+      if (startAt > now) out.push({ id: `${key}|adhan`, key, date: e.date, prayer: e.prayer, kind: 'adhan', atMs: startAt, windowEndMs: end, far: true });
+      continue;
+    }
     add('adhan', startAt);
     if (friday) {
       if (hasFollowUp) add('followup', followAt);

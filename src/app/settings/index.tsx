@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PRAYERS } from '@/features/prayer/types';
@@ -36,9 +36,15 @@ import {
 } from '@/ui/components/Icons';
 import { TreeEmblem, type LeafState } from '@/ui/components/TreeEmblem';
 import { DailyHadithSheet } from '@/ui/components/DailyHadithSheet';
+import { useSideways } from '@/ui/components/prayerCard/CardFrame';
 import { ScreenBackground } from '@/ui/components/ScreenBackground';
 import { ScreenHeader, SectionLabel, SettingsCard, SettingsRow } from '@/ui/components/SettingsList';
 import { colors, fonts, lc, makeStyles, type } from '@/ui/theme';
+
+/** A column sideways; upright its rows stay part of the one list. */
+function Column({ side, children }: { side: boolean; children: React.ReactNode }) {
+  return side ? <View style={styles.col}>{children}</View> : <>{children}</>;
+}
 
 /** Settings (design §٤٦): «خطتي» as a card with the tree emblem, then four named groups, each row with its icon and value. */
 export default function SettingsScreen() {
@@ -55,6 +61,8 @@ export default function SettingsScreen() {
   // The emblem's leaves light for the prayers the plan follows.
   const leaves: LeafState[] = PRAYERS.map((p) => (awake.includes(p) ? 'on' : 'up'));
 
+  // Sideways: the groups in two columns.
+  const side = useSideways();
   const travel = getTravel();
   const mute = getMute();
   const [daily, setDaily] = useState(getDailyHadith);
@@ -102,10 +110,11 @@ export default function SettingsScreen() {
   const icon = (Icon: (p: { size?: number; color: string }) => React.JSX.Element) => <Icon size={17} color={colors.gold} />;
 
   return (
-    <ScreenBackground stars={false}>
+    <ScreenBackground stars={false} wide={side}>
       <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
         <ScreenHeader title={t('settings.title')} backLabel={t('common.back')} />
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView contentContainerStyle={[styles.scroll, side && styles.cols]}>
+          <Column side={side}>
           <Pressable accessibilityRole="button" onPress={() => router.push('/settings/plan')} style={styles.hero}>
             <TreeEmblem size={72} states={leaves} />
             <View style={styles.heroText}>
@@ -147,18 +156,23 @@ export default function SettingsScreen() {
           <SectionLabel>{t('settings.groupSound')}</SectionLabel>
           <SettingsCard>
             <SettingsRow minHeight={50} icon={icon(SpeakerIcon)} label={t('settings.sound')} chevron onPress={() => router.push('/settings/adhan-sound')} />
-            <SettingsRow minHeight={50} icon={icon(BellIcon)} label={t('settings.alerts')} chevron onPress={() => router.push('/settings/alerts')} />
-            <SettingsRow
-              minHeight={50}
-              icon={icon(MoonIcon)}
-              label={t('mute.title')}
-              value={mute.on ? t('mute.row', { n: localizeDigits(mute.minutes, digits) }) : t('settings.off')}
-              chevron
-              last
-              onPress={() => router.push('/settings/mute')}
-            />
+            <SettingsRow minHeight={50} icon={icon(BellIcon)} label={t('settings.alerts')} chevron last={Platform.OS === 'ios'} onPress={() => router.push('/settings/alerts')} />
+            {/* An iPhone app cannot silence the phone. */}
+            {Platform.OS === 'ios' ? null : (
+              <SettingsRow
+                minHeight={50}
+                icon={icon(MoonIcon)}
+                label={t('mute.title')}
+                value={mute.on ? t('mute.row', { n: localizeDigits(mute.minutes, digits) }) : t('settings.off')}
+                chevron
+                last
+                onPress={() => router.push('/settings/mute')}
+              />
+            )}
           </SettingsCard>
 
+          </Column>
+          <Column side={side}>
           <SectionLabel>{t('settings.groupDhikr')}</SectionLabel>
           <SettingsCard>
             <SettingsRow minHeight={50} icon={icon(BeadsIcon)} label={t('azkar.settingsRow')} chevron onPress={() => router.push('/settings/azkar')} />
@@ -201,6 +215,7 @@ export default function SettingsScreen() {
             <TreeEmblem size={20} states={leaves} magic={false} />
             <AppText style={styles.footer}>{t('settings.footer')}</AppText>
           </View>
+          </Column>
         </ScrollView>
       </SafeAreaView>
       <DailyHadithSheet visible={dailyOpen} onClose={() => setDailyOpen(false)} onChange={setDaily} />
@@ -237,6 +252,8 @@ const styles = makeStyles(() =>
     },
     chipText: { fontSize: 11, lineHeight: 18, color: colors.text },
     scroll: { flexGrow: 1, gap: 6, paddingBottom: 16 },
+    cols: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
+    col: { flex: 1, gap: 6 },
     segment: {
       flexDirection: 'row',
       padding: 3,

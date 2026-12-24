@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { gradients, makeStyles, lcs } from '@/ui/theme';
@@ -26,6 +26,8 @@ export function Sheet({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // Never taller than the screen (a phone on its side): what does not fit scrolls under the handle.
+  const { height } = useWindowDimensions();
   return (
     <Modal visible={visible} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View style={styles.root}>
@@ -38,10 +40,12 @@ export function Sheet({
           </View>
         ) : null}
         {/* A top border on a rounded view draws as a straight line on Android, so the gold edge is a 1 px rim behind the panel. */}
-        <View style={styles.rim}>
+        <View style={[styles.rim, { maxHeight: height - insets.top - 8 }]}>
           <LinearGradient colors={lcs(['rgba(20,38,31,0.98)', 'rgba(11,22,19,0.99)'] as const)} style={[styles.panel, { paddingBottom: 30 + insets.bottom }]}>
             <View style={styles.handle} />
-            <View style={[styles.content, contentStyle]}>{children}</View>
+            <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, contentStyle]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" overScrollMode="never" bounces={false}>
+              {children}
+            </ScrollView>
           </LinearGradient>
         </View>
       </View>
@@ -64,6 +68,7 @@ const styles = makeStyles(() =>
       alignItems: 'center',
     },
     rim: {
+      flexShrink: 1,
       borderTopLeftRadius: 30,
       borderTopRightRadius: 30,
       overflow: 'hidden',
@@ -71,6 +76,7 @@ const styles = makeStyles(() =>
       backgroundColor: 'rgba(240,207,133,0.45)',
     },
     panel: {
+      flexShrink: 1,
       width: '100%',
       maxWidth: 640,
       alignSelf: 'center',
@@ -87,6 +93,7 @@ const styles = makeStyles(() =>
       borderRadius: 2,
       backgroundColor: 'rgba(255,255,255,0.25)',
     },
+    scroll: { flexGrow: 0, flexShrink: 1 },
     content: { gap: 14 },
   }),
 );

@@ -8,56 +8,57 @@ import {
 import { AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import * as Notifications from 'expo-notifications';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { db } from '@/db/client';
 import migrations from '@/db/migrations/migrations';
-import { getSetting } from '@/db/settingsRepo';
-import { deviceLanguage, initI18n } from '@/i18n';
-import type { DigitStyle } from '@/lib/digits';
-import { reloadApp, syncDirection, type Language } from '@/lib/direction';
+import { registerKeepPlanning } from '@/background/keepPlanning';
+import { reloadApp, syncDirection } from '@/lib/direction';
 import { PAUSE_ASK_END } from '@/features/habit/pauseAsk';
+import { ingestAnswers } from '@/features/prayer/log';
+import { iosAnswer } from '@/notifications/iosPrayer';
 import { useAppStore } from '@/state/appStore';
+import { loadStores } from '@/state/boot';
 import { useHabitStore } from '@/state/habitStore';
 import { usePrayerStore } from '@/state/prayerStore';
 import { useTravelStore } from '@/state/travelStore';
-import { useMotionStore } from '@/state/motionStore';
-import { useSoundStore } from '@/state/soundStore';
 import { useThemeStore } from '@/state/themeStore';
-import { colors, makeStyles } from '@/ui/theme';
+import { FailPage } from '@/ui/components/FailPage';
+import { PrayerCardHost } from '@/ui/components/prayerCard/PrayerCardHost';
+import { markSeen } from '@/ui/components/prayerCard/seen';
+import { colors } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync();
 
 // Show the adhan notification even when the app is open.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
+  handleNotification: async (n) => ({
     shouldShowBanner: true,
     shouldShowList: true,
-    shouldPlaySound: true,
+    shouldPlaySound: !(Platform.OS === 'ios' && n.request.content.data?.kind === 'prayer'),
     shouldSetBadge: false,
   }),
 });
 
+/** A screen that throws shows the same page, not a blank one (Expo Router's error boundary). */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    void SplashScreen.hideAsync();
+  }, []);
+  return <FailPage what="page" detail={error.message} onRetry={() => void retry()} />;
+}
+
 let boot: { needsReload: boolean } | null = null;
 
-/** Runs once after migrations: load saved settings, start i18n, hydrate the stores, sync RTL. */
+/** Runs once after migrations: load what was saved and sync RTL. */
 function bootOnce() {
   if (boot) return boot;
-  const language = getSetting<Language>('language', deviceLanguage());
-  const digits = getSetting<DigitStyle | null>('digits', null) ?? undefined;
-  initI18n(language);
-  useAppStore.getState().hydrate(language, digits, getSetting('onboarded', false));
-  usePrayerStore.getState().hydrate();
-  useTravelStore.getState().hydrate();
-  useSoundStore.getState().hydrate();
-  useMotionStore.getState().hydrate();
-  useThemeStore.getState().hydrate();
   // Keep the native direction in step with the saved language (F08).
-  boot = { needsReload: syncDirection(language) };
+  boot = { needsReload: syncDirection(loadStores()) };
   return boot;
 }
 
@@ -103,13 +104,7 @@ export default function RootLayout() {
     if (failure) void SplashScreen.hideAsync();
   }, [failure]);
 
-  if (failure) {
-    return (
-      <View style={styles.error}>
-        <Text style={styles.errorText}>{failure}</Text>
-      </View>
-    );
-  }
+  if (failure) return <FailPage what="app" detail={failure} onRetry={() => void reloadApp()} />;
   if (!ready) return null;
   return <AppShell />;
 }
@@ -127,6 +122,7 @@ function AppShell() {
   // Refresh times (and the adhan schedule) on start and whenever the app comes back (F07 rule 2).
   useEffect(() => {
     if (!onboarded) return;
+    void registerKeepPlanning();
     void usePrayerStore.getState().refresh();
     void useTravelStore.getState().check();
     const sub = AppState.addEventListener('change', (s) => {
@@ -143,11 +139,26 @@ function AppShell() {
     const kind = lastResponse?.notification.request.content.data?.kind;
     if (!onboarded) return;
     if (kind === 'adhan') router.replace('/');
+    // iPhone prayer notification: a button records the answer, and the plan drops that prayer's follow-ups.
+    if (kind === 'prayer' && lastResponse) {
+      const answer = iosAnswer(lastResponse.actionIdentifier, lastResponse.notification.request.content.data, Date.now());
+      // Read once, so an answer the person later undoes is not recorded again.
+      void Notifications.clearLastNotificationResponseAsync();
+      setTimeout(() => {
+        if (answer) {
+          ingestAnswers([answer]);
+          void usePrayerStore.getState().refresh();
+        }
+        // A button answers where it is; only a tap on the notification goes to Today.
+        if (lastResponse.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) router.replace('/');
+      }, 0);
+    }
     if (kind === 'fast') router.push('/calendar' as never);
     if (kind === 'jumuah') router.push({ pathname: '/mushaf/[surah]', params: { surah: '18' } });
-    // «حديث اليوم» on iOS (D172): its page.
-    if (kind === 'hadith') {
-      const url = lastResponse?.notification.request.content.data?.url;
+    // «حديث اليوم» on iOS (D172) and the iPhone's gentle notifications: their page, without their card over it.
+    if (kind === 'hadith' || kind === 'link') {
+      const { url, id } = lastResponse?.notification.request.content.data ?? {};
+      if (typeof id === 'string') markSeen(id);
       if (typeof url === 'string') router.push(url as never);
     }
     // «هل انتهت استراحتك؟»: «نعم» ends the pause and brings the cards back; a tap opens Settings (D104).
@@ -166,6 +177,7 @@ function AppShell() {
   return (
     <>
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
+      {onboarded && Platform.OS === 'ios' ? <PrayerCardHost /> : null}
       <Stack
         key={scheme}
         screenOptions={{
@@ -181,16 +193,3 @@ function AppShell() {
     </>
   );
 }
-
-const styles = makeStyles(() =>
-  StyleSheet.create({
-    error: {
-      flex: 1,
-      backgroundColor: colors.groundTop,
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 24,
-    },
-    errorText: { color: colors.text, fontSize: 14 },
-  }),
-);

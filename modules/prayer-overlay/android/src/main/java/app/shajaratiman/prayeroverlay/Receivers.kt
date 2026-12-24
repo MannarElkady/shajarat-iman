@@ -13,6 +13,7 @@ class AlarmReceiver : BroadcastReceiver() {
       MuteWindow.endNow(c)
       return
     }
+    Scheduler.register(c) // one alarm is used up: let the next stored entry in
     val e = Store.entry(c, intent.getStringExtra(Scheduler.EXTRA_ID) ?: return) ?: return
     if (e.kind == "mute") { // «صمت الصلاة»: starts after the adhan, never during it
       MuteWindow.onStart(c, e)
@@ -27,7 +28,7 @@ class AlarmReceiver : BroadcastReceiver() {
       return
     }
     if (e.kind == "live") { // the always-on display: the next prayer until its time
-      Fallback.postLive(c, e)
+      if (!Fallback.liveDismissed(c, e)) Fallback.postLive(c, e)
       return
     }
     if (e.kind == "friday") { // «ساعة الإجابة»: a quiet notification until Maghrib
@@ -125,7 +126,7 @@ class ActionReceiver : BroadcastReceiver() {
   }
 }
 
-/** Alarms are lost on reboot and must follow time / timezone changes. */
+/** Alarms are lost on reboot and on an app update, and must follow time / timezone changes. */
 class BootReceiver : BroadcastReceiver() {
   override fun onReceive(c: Context, intent: Intent) {
     Scheduler.scheduleStored(c)

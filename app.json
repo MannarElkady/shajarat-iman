@@ -3,16 +3,23 @@
     "name": "Shajarat al-Iman",
     "slug": "shajarat-iman",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "shajaratiman",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F4F1E8",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "app.shajaratiman"
+      "bundleIdentifier": "app.shajaratiman",
+      "infoPlist": {
+        "NSAlarmKitUsageDescription": "لتشغيل الأذان كاملًا في وقت كل صلاة. To play the full adhan at each prayer time."
+      },
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      }
     },
     "android": {
+      "allowBackup": false,
       "package": "app.shajaratiman",
       "versionCode": 18,
       "adaptiveIcon": {
@@ -78,9 +85,116 @@
       "./plugins/withReleaseSigning",
       "./plugins/withLauncherIcons",
       "./plugins/withNightBackground",
+      "./plugins/withIosSounds",
       "@react-native-community/datetimepicker",
-      "expo-calendar",
-      "expo-sharing"
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "لإضافة وقت الصلاة والمناسبات إلى تقويمك. To add prayer times and Islamic occasions to your calendar.",
+          "remindersPermission": false
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "expo-background-task",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "app.shajaratiman.widgets",
+          "groupIdentifier": "group.app.shajaratiman",
+          "widgets": [
+            {
+              "name": "Lantern",
+              "displayName": "الفانوس · Lantern",
+              "description": "الصلاة القادمة وعدّها · The next prayer and its countdown",
+              "ios": {
+                "supportedFamilies": [
+                  "systemMedium",
+                  "accessoryRectangular"
+                ],
+                "contentMarginsDisabled": true
+              },
+              "android": null
+            },
+            {
+              "name": "DayTree",
+              "displayName": "شجرة اليوم · Today’s tree",
+              "description": "شجرة أوراقها صلوات اليوم · Today’s prayers as the tree’s leaves",
+              "ios": {
+                "supportedFamilies": [
+                  "systemMedium"
+                ],
+                "contentMarginsDisabled": true
+              },
+              "android": null
+            },
+            {
+              "name": "MyTree",
+              "displayName": "شجرتي · My tree",
+              "description": "رمز الشجرة والصلاة القادمة · The tree and the next prayer",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "accessoryRectangular"
+                ],
+                "contentMarginsDisabled": true
+              },
+              "android": null
+            },
+            {
+              "name": "Arches",
+              "displayName": "أقواس اليوم · Arches",
+              "description": "كل صلاة بلون سمائها · Each prayer in the colour of its sky",
+              "ios": {
+                "supportedFamilies": [
+                  "systemMedium"
+                ],
+                "contentMarginsDisabled": true
+              },
+              "android": null
+            },
+            {
+              "name": "Branch",
+              "displayName": "غصن اليوم · Branch",
+              "description": "صلوات اليوم على غصن · Today’s prayers on a branch",
+              "ios": {
+                "supportedFamilies": [
+                  "systemMedium"
+                ],
+                "contentMarginsDisabled": true
+              },
+              "android": null
+            },
+            {
+              "name": "Sky",
+              "displayName": "سماء اليوم · Sky",
+              "description": "سماء الساعة والشجرة والعدّ · The sky of this hour",
+              "ios": {
+                "supportedFamilies": [
+                  "systemMedium"
+                ],
+                "contentMarginsDisabled": true
+              },
+              "android": null
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

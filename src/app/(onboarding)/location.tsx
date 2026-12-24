@@ -88,7 +88,7 @@ export default function LocationScreen() {
 
 const styles = makeStyles(() =>
   StyleSheet.create({
-    body: { flex: 1, paddingHorizontal: 24 },
+    body: { flexGrow: 1, paddingHorizontal: 24 },
     later: { alignSelf: 'flex-end' },
     art: { marginTop: 30, alignItems: 'center' },
     title: {

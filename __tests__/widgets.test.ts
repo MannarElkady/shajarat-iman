@@ -7,7 +7,7 @@ import { findDay } from '@/features/prayer/times';
 import { buildWidgetData } from '@/features/widgets/widgetData';
 
 const days = parseCalendar(cairo12 as never);
-const labels = { after: 'بعد', open: 'افتح التطبيق', next: 'الصلاة القادمة', left: ['', '', '', '', '', ''], target: 'هدف اليوم {{done}} من {{total}}' };
+const labels = { after: 'بعد', open: 'افتح التطبيق', stale: 'حدّث', next: 'الصلاة القادمة', left: ['', '', '', '', '', ''], target: 'هدف اليوم {{done}} من {{total}}' };
 const build = (today: string, recs: DayRecord[] = [], jumuahTime: string | null = null, paused = false) =>
   buildWidgetData({
     days,
@@ -26,11 +26,22 @@ const build = (today: string, recs: DayRecord[] = [], jumuahTime: string | null 
   });
 
 describe('widget data (D98)', () => {
-  it('today and the next two days, five prayers each', () => {
+  it('30 days from today, five prayers each', () => {
     const w = build('2026-12-01');
-    expect(w.days.map((d) => d.date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+    expect(w.days).toHaveLength(30);
+    expect(w.days.slice(0, 3).map((d) => d.date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
     expect(w.days[0].prayers.map((p) => p.key.split('|')[1])).toEqual(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
     expect(w.days[0].header).toBe('h:2026-12-01');
+  });
+  it('still has a next prayer 4 and 29 days after the app was last opened', () => {
+    const all = build('2026-12-01').days.flatMap((d) => d.prayers);
+    for (const later of [3, 28]) {
+      const now = days[later].dhuhr;
+      expect(all.some((p) => p.atMs > now)).toBe(true);
+    }
+  });
+  it('sends all it has when fewer days are saved', () => {
+    expect(build('2026-12-29').days.map((d) => d.date)).toEqual(['2026-12-29', '2026-12-30', '2026-12-31']);
   });
   it('states come from the records', () => {
     const w = build('2026-12-01', [

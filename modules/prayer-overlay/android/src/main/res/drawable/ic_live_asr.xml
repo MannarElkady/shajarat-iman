@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Asr: the sun going down. A monochrome small icon, the system tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+  <path android:pathData="M3,21h18M12,7a5,5 0 1,0 0,10a5,5 0 1,0 0,-10M12,2.5V4M3.5,12H5M19,12h1.5M6,6L7,7M18,6L17,7"
+      android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

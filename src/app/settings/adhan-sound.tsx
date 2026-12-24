@@ -6,8 +6,9 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { PrayerOverlay } from '../../../modules/prayer-overlay';
+import { PrayerAlarm } from '../../../modules/prayer-alarm';
 import { customSlot, gainFor, soundFor, type AdhanSound } from '@/features/habit/sound';
+import { soundPreview } from '@/features/habit/soundPreview';
 import { VOICES, voiceName, voiceOf, voiceSound } from '@/features/habit/voices';
 import { PRAYERS, type Prayer } from '@/features/prayer/types';
 import { localizeDigits } from '@/lib/digits';
@@ -52,16 +53,23 @@ export default function AdhanSoundScreen() {
   const digits = useAppStore((a) => a.digits);
   const rtl = language === 'ar';
   const [open, setOpen] = useState<Prayer | null>(null);
+  // iPhone, iOS 26.1+: «even on silent» rings the whole adhan as a system alarm, which needs its own permission.
+  const [refused, setRefused] = useState(false);
+  const chooseOnSilent = async (on: boolean) => {
+    const ok = !on || !PrayerAlarm.supported() || (await PrayerAlarm.requestPermission());
+    setRefused(!ok);
+    if (ok) s.setOnSilent(on);
+  };
   // ▶ / ■ (D-AdhanSound): the row whose preview is playing, driven by the native start/stop event.
   const [playing, setPlaying] = useState<Prayer | null>(null);
   const requested = useRef<Prayer | null>(null);
 
   useEffect(() => {
-    const off = PrayerOverlay.onPreviewChange((on) => setPlaying(on ? requested.current : null));
+    const off = soundPreview.onChange((on) => setPlaying(on ? requested.current : null));
     // Leaving the screen stops the preview (never a real adhan).
     return () => {
       off();
-      PrayerOverlay.stopPreview();
+      soundPreview.stop();
     };
   }, []);
 
@@ -78,27 +86,27 @@ export default function AdhanSoundScreen() {
     s.setSound(p, c);
     setOpen(null);
     if (!wasPlaying) return;
-    PrayerOverlay.stopPreview();
+    soundPreview.stop();
     const actual = soundFor(p, useSoundStore.getState());
     if (actual.sound === 'silent') return;
     requested.current = p;
-    PrayerOverlay.previewSound(actual.sound, actual.customPath, gainFor(p, useSoundStore.getState()));
+    soundPreview.play(actual.sound, actual.customPath, gainFor(p, useSoundStore.getState()));
   };
 
   const preview = (p: Prayer) => {
     if (playing === p) {
-      PrayerOverlay.stopPreview();
+      soundPreview.stop();
       return;
     }
     const actual = soundFor(p, s);
     if (actual.sound === 'silent') return;
     requested.current = p;
-    PrayerOverlay.previewSound(actual.sound, actual.customPath, gainFor(p, s));
+    soundPreview.play(actual.sound, actual.customPath, gainFor(p, s));
   };
 
   /** Dragging a level: the preview that is playing follows it live; letting go saves it and plays once (D144). */
   const setLevel = (p: Prayer, v: number) => {
-    if (playing === p) PrayerOverlay.setPreviewVolume(v / 100);
+    if (playing === p) soundPreview.setVolume(v / 100);
   };
   const commitLevel = (p: Prayer, v: number) => {
     s.setVolume(p, v);
@@ -106,7 +114,7 @@ export default function AdhanSoundScreen() {
     const actual = soundFor(p, useSoundStore.getState());
     if (actual.sound === 'silent') return;
     requested.current = p;
-    PrayerOverlay.previewSound(actual.sound, actual.customPath, v / 100);
+    soundPreview.play(actual.sound, actual.customPath, v / 100);
   };
 
   const pick = async (slot: 'fajr' | 'other') => {
@@ -228,9 +236,9 @@ export default function AdhanSoundScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchText}>
                 <AppText style={styles.switchTitle}>{t('sound.onSilent')}</AppText>
-                <AppText style={styles.switchHint}>{t('sound.onSilentHint')}</AppText>
+                <AppText style={styles.switchHint}>{t(refused ? 'sound.fullAdhanRefused' : 'sound.onSilentHint')}</AppText>
               </View>
-              <Toggle value={s.onSilent} onChange={s.setOnSilent} label={t('sound.onSilent')} />
+              <Toggle value={s.onSilent} onChange={(on) => void chooseOnSilent(on)} label={t('sound.onSilent')} />
             </View>
           </View>
         </ScrollView>

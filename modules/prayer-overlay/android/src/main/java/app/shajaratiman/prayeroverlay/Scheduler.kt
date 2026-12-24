@@ -41,17 +41,26 @@ object Scheduler {
     scheduleStored(c)
   }
 
+  /** Android allows an app 500 alarms; a month of entries is more. Only the soonest are registered. */
+  private const val MAX_ALARMS = 100
+
   /** (Re)register the stored future entries; used after boot and time changes too. */
   fun scheduleStored(c: Context) {
+    val now = System.currentTimeMillis()
+    val all = Store.entries(c)
+    // The always-on display: a prayer due within 30 minutes shows at once (also after a reboot); otherwise nothing does.
+    val live = all.firstOrNull { it.kind == "live" && it.atMs <= now && now < it.windowEndMs }
+    if (live != null) Fallback.postLive(c, live) else Fallback.cancelLive(c)
+    register(c)
+  }
+
+  /** The alarms alone. Every one that fires calls this, which lets the next stored entries in. */
+  fun register(c: Context) {
     val am = c.getSystemService(AlarmManager::class.java)
     val now = System.currentTimeMillis()
     val exact = canExact(c)
-    val all = Store.entries(c)
-    // The always-on display: the next prayer shows at once (also after a reboot); none when the switch is off or paused.
-    val live = all.firstOrNull { it.kind == "live" && it.atMs <= now && now < it.windowEndMs }
-    if (live != null) Fallback.postLive(c, live) else if (all.none { it.kind == "live" }) Fallback.cancelLive(c)
-    for (e in all) {
-      if (e.atMs <= now || Store.isLogged(c, e.key)) continue
+    val soonest = Store.entries(c).filter { it.atMs > now && !Store.isLogged(c, it.key) }.sortedBy { it.atMs }.take(MAX_ALARMS)
+    for (e in soonest) {
       val pi = intent(c, e.id)
       if (exact) {
         am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, e.atMs, pi)

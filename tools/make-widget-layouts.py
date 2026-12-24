@@ -223,7 +223,7 @@ for name, (lay, prev, desc, cw, ch, mw, mh, rw, rh, cat) in INFOS.items():
   android:targetCellWidth="{cw}"
   android:targetCellHeight="{ch}"
   android:resizeMode="horizontal|vertical"
-  android:updatePeriodMillis="0"
+  android:updatePeriodMillis="21600000"
   android:initialLayout="@layout/{lay}"
   android:previewImage="@drawable/widget_preview_{prev}"
   android:description="@string/{desc}"

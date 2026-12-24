@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { colors, getScheme, gradients, makeStyles, starColor } from '@/ui/theme';
@@ -19,6 +20,10 @@ type Props = {
 
 /** The onboarding ground: a soft radial glow over the night gradient (D-Onb / D-Intro mockups). */
 export function GlowBackground({ children, glow = '120,220,170', glowOpacity = 0.16, rx = 80, ry = 40, cy = 30, stars }: Props) {
+  // A phone on its side is too short for these screens: they scroll, in one column.
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const sides = Math.max(insets.left, insets.right);
   // On paper the pale mint/rose glows vanish: a warm gold-brown glow reads as dawn light.
   const light = getScheme() === 'light';
   const tone = light ? '184,134,47' : glow;
@@ -51,7 +56,13 @@ export function GlowBackground({ children, glow = '120,220,170', glowOpacity = 0
           </G>
         </Svg>
       )}
-      {children}
+      {width > height ? (
+        <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: sides }]}>
+          <View style={styles.column}>{children}</View>
+        </ScrollView>
+      ) : (
+        children
+      )}
     </View>
   );
 }
@@ -59,6 +70,8 @@ export function GlowBackground({ children, glow = '120,220,170', glowOpacity = 0
 const styles = makeStyles(() =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.groundTop },
+    scroll: { flexGrow: 1 },
+    column: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center' },
     stars: { position: 'absolute', top: 0, left: 0 },
   }),
 );

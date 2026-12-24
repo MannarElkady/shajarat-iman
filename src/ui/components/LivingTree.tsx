@@ -1,65 +1,69 @@
 import { Image } from 'expo-image';
+import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Easing, I18nManager, Pressable, View } from 'react-native';
+import { AppState, I18nManager, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Skia, type SkPicture } from 'react-native-skia';
 
-import { airOf, BAKE_SCALE, backOf, bakedFile, bakeTree, lastBaked } from '@/features/rewards/bake';
-import { displayScale } from '@/features/rewards/camera';
+import { getSetting, setSetting } from '@/db/settingsRepo';
+import { isFriday } from '@/features/prayer/jumuah';
+import type { Prayer } from '@/features/prayer/types';
+import { airOf, BAKE_SCALE, backOf, bakeTree, lastBaked } from '@/features/rewards/bake';
 import type { TreeInput } from '@/features/rewards/history';
 import { bakeKey } from '@/features/rewards/key';
+import { planActs, prepareAct, type Prep, type Queued } from '@/features/rewards/living/acts';
+import { captionAt, playEnd, type Caption } from '@/features/rewards/living/captions';
+import { ACT, BEAT, seg } from '@/features/rewards/living/motion';
+import { toDesign } from '@/features/rewards/living/space';
+import { buildLiving, type LivingModel } from '@/features/rewards/living/tree';
 import { DESIGN_WIDTH, paintScene, TREE_HEIGHT } from '@/features/rewards/paint';
-import { routeFor } from '@/features/rewards/route';
-import { HANDOVER_MS, HANDOVER_TAP_MS, planReplay, seenKey } from '@/features/rewards/replay';
-import { ownerOf } from '@/features/rewards/skeleton';
-import { getShown, markGrowthSeen, seenIds, setShown, type Shown } from '@/features/rewards/seenRepo';
-import { buildTree, TREE } from '@/features/rewards/tree';
+import { getShown, markGrowthSeen, seenIds, setShown } from '@/features/rewards/seenRepo';
+import { localizeDigits } from '@/lib/digits';
+import { useAppStore } from '@/state/appStore';
 import { useMotionStore, useReducedMotion } from '@/state/motionStore';
-import { LEAVE_DELAY_MS, ReplayLayer, type RoutedStep } from '@/ui/components/ReplayLayer';
-import { Lights, Sway } from '@/ui/components/TreeAmbient';
+import { disposeScene } from '@/ui/components/living/bake';
+import { frameOf, momentAt, recordMarks, type Frame } from '@/ui/components/living/marks';
+import { makeStage, TreeCanvas, useTreeClock, type Moving, type Stage } from '@/ui/components/living/TreeCanvas';
+import { fonts, getScheme } from '@/ui/theme';
 
 /** The mockup is RTL (Fajr on the right); LTR is its mirror, like the prayer ring. */
 const mirror = !I18nManager.isRTL;
 const flip = mirror ? [{ scaleX: -1 }] : [];
-/** The still layer covers the whole box, under the tree. */
-/** After a swap of pictures in one frame, the hidden one is changed only this much later (it is surely unseen by then). */
-const SWAP_GAP_MS = 50;
 const LAYER = { position: 'absolute', left: 0, top: 0, width: DESIGN_WIDTH, height: TREE_HEIGHT } as const;
-/** The camera pivots on the ground point: its offset from the picture's centre. */
-const PIVOT = TREE.groundY - TREE_HEIGHT / 2;
+/** Where the caption's line starts: just above the ground. */
+const CAPTION_TOP = 478;
+/** While the app loads, the records arrive in several steps: only the last tree is worth making. */
+const SETTLE_MS = 350;
+/** A tree that changed without a motion of its own fades in. */
+const SOFT_MS = 400;
 
-/** The baked picture of this tree (null until it exists). The last one stays on screen meanwhile. */
-function useBakedUri(input: TreeInput) {
-  const key = useMemo(() => bakeKey(input, mirror), [input]);
-  const latest = useRef(input);
-  useEffect(() => {
-    latest.current = input;
-  }, [input]);
-  const [baked, setBaked] = useState<{ key: string; uri: string } | null>(() => {
-    const have = bakedFile(key);
-    return have ? { key, uri: have } : null;
+/** What is playing: the deeds, worked out once, and the tree they end on. */
+type Play = { queue: Queued[]; azkar: Queued[]; more: number; fresh: string[]; preps: [Queued, Prep][]; rest: Stage; frame: Frame; end: number; crossfade: boolean };
+type View_ = { stage: Stage; under: Stage | null; play: Play | null };
+
+const emptyPicture = () => {
+  const r = Skia.PictureRecorder();
+  r.beginRecording(Skia.XYWHRect(0, 0, 1, 1));
+  return r.finishRecordingAsPicture();
+};
+
+/** Painting the still picture holds JavaScript for a while: it waits until the tree has stood quietly this long. */
+const STILL_AFTER_MS = 2500;
+
+/** Keeps the still picture (used by the other screens, and here while the tree is made) up to date. */
+function keepStill(key: string, model: LivingModel) {
+  void bakeTree(key, () => paintScene(model, BAKE_SCALE)).then((uri) => {
+    if (uri) setShown({ uri, scale: model.scale });
   });
-  useEffect(() => {
-    let live = true;
-    // Wait a moment: while the app loads, the records arrive in several steps, and only the last tree is worth drawing.
-    const timer = setTimeout(() => {
-      void bakeTree(key, async () => paintScene(buildTree(latest.current, mirror), BAKE_SCALE)).then((file) => {
-        if (live && file) setBaked({ key, uri: file });
-      });
-    }, 500);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [key]);
-  // Only the picture of the tree as it is now counts (an older one would be taken for it).
-  return baked && baked.key === key ? baked.uri : null;
 }
 
 /**
- * The living tree behind Today (F05): one baked picture of ground, roots and tree. When it has grown since
- * the last visit, the new growth plays over the previous picture (replay, design §٤٩), then the new picture fades in
- * over it while the motion fades out — it is already loaded, so nothing jumps — and the camera eases to the new zoom.
- * Blossoms and fruit can be tapped. Display only (D26). JavaScript only (Animated, expo-image): Android and iOS alike.
+ * The living tree behind Today (F05, design «حركة شجرة الإيمان»): a canvas whose branches and leaves move. When a deed
+ * is new, its own motion plays on the tree with a line saying what grew; a tap ends it. It moves only while Today is in
+ * front of an active app, and not at all when motion is reduced. Blossoms, fruit and lit roots can be tapped. Display
+ * only (D26).
  */
 export const LivingTree = memo(function LivingTree({
   input,
@@ -72,29 +76,13 @@ export const LivingTree = memo(function LivingTree({
   top: number;
   onElement?: (id: string) => void;
 }) {
-  const latestUri = useBakedUri(input);
+  const { t } = useTranslation();
+  const digits = useAppStore((s) => s.digits);
   const reduced = useReducedMotion();
+  const screen = useWindowDimensions().width;
+  const bleed = Math.max(0, Math.ceil((screen - DESIGN_WIDTH) / 2));
   const haptics = useMotionStore((s) => !s.reduceSwitch);
 
-  // Where every element is on the picture (design coordinates), for the taps and the replay.
-  const model = useMemo(() => buildTree(input, mirror), [input]);
-  const k = TREE.unit * displayScale(model.scale);
-  const places = useMemo(
-    () =>
-      model.elements.map((e) => ({
-        id: e.id,
-        kind: e.kind,
-        x: TREE.cx + (e.x - TREE.cx) * k,
-        y: TREE.groundY + (e.y - TREE.base) * k,
-        look: e.look,
-      })),
-    [model, k],
-  );
-
-  const [shown, setShownState] = useState<Shown | null>(() => getShown() ?? (lastBaked() ? { uri: lastBaked() as string, scale: 0 } : null));
-  const [steps, setSteps] = useState<RoutedStep[]>([]);
-  const [loadedUri, setLoadedUri] = useState<string | null>(null);
-  // The steady life runs only while Today is in front of a foreground app and motion is not reduced.
   const [focused, setFocused] = useState(true);
   useFocusEffect(
     useCallback(() => {
@@ -107,176 +95,207 @@ export const LivingTree = memo(function LivingTree({
     const sub = AppState.addEventListener('change', (st) => setAppActive(st === 'active'));
     return () => sub.remove();
   }, []);
-  const [camera] = useState(() => new Animated.Value(1));
-  const playing = useRef(false);
-  /**
-   * The hand-over after a replay. The new picture, drawn at the old picture's zoom (`ratio`), loads unseen; then it
-   * takes the old one's place in a single frame (`mix` 0 to 1), under the motion, which already shows what it adds
-   * exactly as painted, and the motion fades out over it (`ms`). A fade between two near-identical pictures would dim
-   * what is solid in both, or darken what is soft in both (the shadows, the glows). `swapped`: the main picture, unseen,
-   * takes the new one too; once that has loaded it shows again as this layer goes, in one frame too (`mix` 1 to 2: the
-   * same picture), and the camera eases.
-   */
-  const [handover, setHandover] = useState<{ uri: string; ratio: number; ms: number; swapped: boolean } | null>(null);
-  const [leaving, setLeaving] = useState(0);
-  const [mix] = useState(() => new Animated.Value(0));
-  const cutAt = useRef(0);
-  // One value hides the main picture and shows the incoming one (and back): both change in the same frame.
-  const [outAndIn, inAndOut] = useMemo(
-    () => [mix.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 0, 1] }), mix.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] })],
-    [mix],
-  );
-  const loaded = useRef(new Set<string>());
+  const visible = focused && appActive;
 
-  const easeCamera = useCallback(
-    (ratio: number) => {
-      // The camera eases to the new zoom: the old picture's size grows into the new one.
-      camera.setValue(ratio);
-      Animated.timing(camera, {
-        toValue: 1,
-        duration: 900,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    },
-    [camera],
-  );
+  const clock = useTreeClock(visible && !reduced);
+  const lean = useSharedValue<Moving['lean']['value']>(null);
+  const poses = useSharedValue<Moving['poses']['value']>({});
+  const moving = useMemo(() => ({ lean, poses }), [lean, poses]);
+  const fade = useSharedValue(1);
+  const act = useSharedValue<SkPicture>(useMemo(emptyPicture, []));
+  const captionA = useSharedValue(0);
+  const appear = useSharedValue(0);
+  const [caption, setCaption] = useState<Omit<Caption, 'a'> | null>(null);
 
-  const show = useCallback(
-    (uri: string, from: Shown | null) => {
-      const next: Shown = { uri, scale: model.scale, reveal: model.reveal };
-      setShown(next);
-      setShownState(next);
-      setSteps([]);
-      playing.current = false;
-      if (from && from.scale > 0 && from.uri !== uri && !reduced) easeCamera(displayScale(from.scale) / displayScale(model.scale));
-    },
-    [model.scale, model.reveal, reduced, easeCamera],
-  );
+  const [view, setView] = useState<View_ | null>(null);
+  const viewRef = useRef<View_ | null>(null);
+  /** The key of the tree on screen (or playing towards it). */
+  const made = useRef<string | null>(null);
+  const put = useCallback((next: View_ | null) => {
+    viewRef.current = next;
+    setView(next);
+  }, []);
 
+  // Pictures nothing shows any more go back to the phone, a moment later (the last frame may still be drawing them).
+  const held = useRef(new Set<Stage>());
   useEffect(() => {
-    if (!latestUri || playing.current) return;
-    // Decided a tick later, outside the render.
-    const timer = setTimeout(() => {
-      const seen = seenIds();
-      const prev = getShown();
-      const plan = planReplay(places, seen);
-      // The very first open, nothing new, no previous picture, or reduced motion: just show it.
-      if (!prev || prev.uri === latestUri || !plan.steps.length || reduced) {
-        show(latestUri, prev);
-        markGrowthSeen(plan.fresh);
-        return;
-      }
-      playing.current = true;
-      setShownState(prev);
-      // The motion plays over the old picture, so it is drawn at the old picture's zoom.
-      const kOld = TREE.unit * displayScale(prev.scale || model.scale);
-      const toScreen = (x: number, y: number): [number, number] => [TREE.cx + (x - TREE.cx) * kOld, TREE.groundY + (y - TREE.base) * kOld];
-      // New wood draws out once per branch: with the first piece that grows on it.
-      const grown = new Set<string>();
-      setSteps(
-        plan.steps.map((st) => {
-          const owner = st.look && st.look.node >= 0 ? ownerOf(st.look.node) : '';
-          const first = !!owner && !grown.has(owner);
-          grown.add(owner);
-          return { ...st, k: kOld, route: routeFor(st, toScreen, prev.reveal, model.reveal, first) };
-        }),
-      );
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [latestUri, places, reduced, show, model.scale, model.reveal]);
+    const now = new Set([view?.stage, view?.under, view?.play?.rest].filter((s): s is Stage => !!s));
+    const gone = [...held.current].filter((s) => !now.has(s));
+    held.current = now;
+    if (gone.length) setTimeout(() => gone.forEach((s) => disposeScene(s.scene)), 500);
+  }, [view]);
 
-  /** The motion has ended (`fast`: the user tapped): bring the new picture in. */
+  /** Ends what is playing: the finished tree takes its place. `fast` (a tap): it fades in over the motion. */
   const finish = useCallback(
     (fast: boolean) => {
-      if (!latestUri || handover) return;
-      const prev = getShown();
-      markGrowthSeen(places.map(seenKey));
-      const ratio = prev && prev.scale > 0 ? displayScale(prev.scale) / displayScale(model.scale) : 1;
-      loaded.current.clear();
-      mix.setValue(0);
-      setHandover({ uri: latestUri, ratio, ms: fast ? HANDOVER_TAP_MS : HANDOVER_MS, swapped: false });
+      const v = viewRef.current;
+      if (!v?.play) return;
+      markGrowthSeen(v.play.fresh);
+      lean.value = null;
+      poses.value = {};
+      act.value = emptyPicture();
+      captionA.value = 0;
+      setCaption(null);
+      if (fast) {
+        fade.value = 0;
+        fade.value = withTiming(1, { duration: ACT.TAP_FADE });
+        put({ stage: v.play.rest, under: v.stage, play: null });
+      } else put({ stage: v.play.rest, under: null, play: null });
     },
-    [latestUri, places, model.scale, handover, mix],
+    [act, captionA, fade, lean, poses, put],
   );
 
-  /** Both layers of the incoming picture are ready: it takes the old one's place, then the unseen main picture takes it. */
-  const onIncoming = useCallback(
-    (layer: 'back' | 'tree' | 'air') => {
-      if (!handover || handover.swapped) return;
-      loaded.current.add(`in:${layer}`);
-      if (!['in:back', 'in:tree', 'in:air'].every((l) => loaded.current.has(l)) || loaded.current.has('in:fading')) return;
-      loaded.current.add('in:fading');
-      mix.setValue(1);
-      cutAt.current = Date.now();
-      setLeaving(handover.ms);
-      // The motion fades out over the new picture, then goes.
-      setTimeout(() => {
-        setSteps([]);
-        setLeaving(0);
-      }, LEAVE_DELAY_MS + handover.ms + 30);
-      // A moment later (the main picture is unseen by then) it takes the new picture, at the old zoom.
-      setTimeout(() => {
-        const next: Shown = { uri: handover.uri, scale: model.scale, reveal: model.reveal };
-        setShown(next);
-        setShownState(next);
-        camera.setValue(handover.ratio);
-        setHandover({ ...handover, swapped: true });
-      }, SWAP_GAP_MS);
-    },
-    [handover, mix, camera, model.scale, model.reveal],
-  );
-
-  // A picture that never reports it has loaded must not hold the tree: finish the hand-over without it.
+  const key = useMemo(() => bakeKey(input, mirror), [input]);
+  const playing = !!view?.play;
   useEffect(() => {
-    if (!handover) return;
-    const timer = setTimeout(
-      () => {
-        if (!handover.swapped) {
-          const next: Shown = { uri: handover.uri, scale: model.scale, reveal: model.reveal };
-          setShown(next);
-          setShownState(next);
-          setSteps([]);
-          setLeaving(0);
+    // Made only while it can be seen: a deed done on another screen plays on the way back. A deed that arrives while
+    // another plays (a fruit a prayer has just earned) waits its turn: nothing is cut short.
+    if (!visible || playing || made.current === key) return;
+    const timer = setTimeout(() => {
+      try {
+        const model = buildLiving(input);
+        const seen = seenIds();
+        // The first time this tree is drawn on a phone, nothing is news: it would all play at once.
+        const first = !getSetting('treeLiving', false);
+        const plan = planActs(model.elements, seen);
+        const rest = makeStage(model);
+        const before = viewRef.current?.stage ?? null;
+        made.current = key;
+        if (first || reduced || (!plan.queue.length && !plan.azkar.length)) {
+          markGrowthSeen(plan.fresh);
+          if (first) setSetting('treeLiving', true);
+          fade.value = before && !reduced ? 0 : 1;
+          fade.value = withTiming(1, { duration: reduced ? 0 : SOFT_MS });
+          put({ stage: rest, under: reduced ? null : before, play: null });
+          return;
         }
-        mix.setValue(2);
-        setHandover(null);
-        playing.current = false;
-        camera.setValue(1);
-      },
-      handover.swapped ? 1500 : 3000,
-    );
+        const grown = makeStage(buildLiving(input, plan.hide));
+        const all = [...plan.queue, ...plan.azkar];
+        const play: Play = {
+          ...plan,
+          preps: all.map((q) => [q, prepareAct(model, q.el, rest.scene.z)]),
+          rest,
+          frame: frameOf(model, rest.scene.z, getScheme() === 'light'),
+          end: playEnd(plan),
+          crossfade: !!before,
+        };
+        fade.value = before ? 0 : 1;
+        put({ stage: grown, under: before, play });
+      } catch {
+        // No surface to draw on (no memory, or no GPU): the last picture stays.
+      }
+    }, viewRef.current ? SETTLE_MS : 0);
     return () => clearTimeout(timer);
-  }, [handover, mix, camera, model.scale, model.reveal]);
+  }, [key, visible, playing, input, reduced, fade, put]);
 
-  /** The main picture has loaded `uri` (one layer); once it shows the new picture, the hand-over layer goes. */
-  const onMain = useCallback(
-    (layer: 'back' | 'tree' | 'air', uri: string) => {
-      if (layer === 'tree') setLoadedUri(uri);
-      if (!handover?.swapped || uri !== handover.uri) return;
-      loaded.current.add(`main:${layer}`);
-      if (!['main:back', 'main:tree', 'main:air'].every((l) => loaded.current.has(l))) return;
-      if (loaded.current.has('main:shown')) return;
-      loaded.current.add('main:shown');
-      mix.setValue(2);
-      const { ratio, ms } = handover;
-      // The camera eases once this layer and the motion (drawn at the old zoom) are gone.
-      const motionLeft = cutAt.current + LEAVE_DELAY_MS + ms + 30 - Date.now();
-      setTimeout(
-        () => {
-          setHandover(null);
-          playing.current = false;
-          if (ratio !== 1) easeCamera(ratio);
-        },
-        Math.max(SWAP_GAP_MS, motionLeft),
-      );
-    },
-    [handover, mix, easeCamera],
-  );
+  // Leaving Today in the middle: the deeds are not marked as seen, and play again on the way back.
+  useEffect(() => {
+    const v = viewRef.current;
+    if (visible || !v?.play) return;
+    made.current = null;
+    lean.value = null;
+    poses.value = {};
+    act.value = emptyPicture();
+    const timer = setTimeout(() => {
+      setCaption(null);
+      put({ stage: v.stage, under: null, play: null });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [visible, act, lean, poses, put]);
 
-  // The glow and motes wait for the picture itself, so they never show over an empty ring.
-  const ambient = !reduced && focused && appActive && steps.length === 0 && !handover && !!shown && loadedUri === shown.uri;
-  const crown: [number, number] = [TREE.cx + (196 - TREE.cx) * k, TREE.groundY + (170 - TREE.base) * k];
+  // The still picture follows the tree once nothing is playing on it.
+  useEffect(() => {
+    if (!view || view.play || !visible || !made.current) return;
+    const key = made.current;
+    const timer = setTimeout(() => keepStill(key, view.stage.model), STILL_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [view, visible]);
+
+  // The play itself.
+  const play = view?.play ?? null;
+  useEffect(() => {
+    if (!play) return;
+    let frame = 0;
+    let began: number | null = null;
+    let under = play.crossfade;
+    let said = '';
+    const felt = new Set<string>();
+    const tick = (now: number) => {
+      began ??= now;
+      const ms = now - began;
+      if (ms >= play.end) return finish(false);
+      fade.value = under ? seg(ms, 150, 1300) : 1;
+      if (under && ms > 1300) {
+        under = false;
+        const v = viewRef.current;
+        if (v) put({ ...v, under: null });
+      }
+      const moment = momentAt(play.preps, play.frame, ms);
+      lean.value = moment.lean && { owner: moment.lean.owner, deg: moment.lean.deg };
+      poses.value = Object.fromEntries([...moment.poses].map(([k, v]) => [k, [v.dip, v.swell]]));
+      act.value = recordMarks(play.frame, moment, clock.value / 1000);
+      const line = captionAt(play, ms);
+      captionA.value = line?.a ?? 0;
+      const name = line ? `${line.key}|${line.prayer}|${line.sunnah}|${line.juz}|${line.more}` : '';
+      if (name !== said) {
+        said = name;
+        setCaption(line);
+      }
+      // A light tap as each deed settles.
+      for (const [q] of play.preps) {
+        if (haptics && !felt.has(q.el.id) && ms >= q.startMs + ACT.MS * BEAT.GROW) {
+          felt.add(q.el.id);
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [play, act, captionA, clock, fade, finish, haptics, lean, poses, put]);
+
+  // The canvas fades in over the last picture the first time.
+  const [appeared, setAppeared] = useState(false);
+  const shownOnce = !!view;
+  useEffect(() => {
+    if (!shownOnce) return;
+    appear.value = withTiming(1, { duration: reduced ? 0 : ACT.OPEN_FADE });
+    const timer = setTimeout(() => setAppeared(true), reduced ? 50 : ACT.OPEN_FADE + 100);
+    return () => clearTimeout(timer);
+  }, [shownOnce, reduced, appear]);
+  const appearStyle = useAnimatedStyle(() => ({ opacity: appear.value }));
+  const captionStyle = useAnimatedStyle(() => ({ opacity: captionA.value }));
+  const [last] = useState(() => getShown()?.uri ?? lastBaked());
+
+  // Where blossoms, fruit and lit roots are, for the taps.
+  const places = useMemo(() => {
+    const stage = view?.stage;
+    if (!stage || view?.play) return [];
+    const z = stage.scene.z;
+    return stage.model.elements
+      .filter((e) => e.kind === 'blossom' || e.kind === 'fruit' || e.kind === 'juz')
+      .map((e) => {
+        // A juz is already in the picture's own space.
+        const [x, y] = e.kind === 'juz' ? [e.x, e.y] : toDesign(e.x, e.y);
+        return { id: e.id, x: 195 + (x - 195) * z, y: 519 + (y - 519) * z };
+      });
+  }, [view]);
+
+  const line = useMemo(() => {
+    if (!caption) return '';
+    const prayer = (p: Prayer) => {
+      // The leaf of a Friday's noon prayer is Jumu'ah's.
+      const date = play?.preps.find(([q]) => q.el.id.endsWith(`:${p}`))?.[0].el.id.split(':')[1];
+      return t(p === 'dhuhr' && date && isFriday(date) ? 'prayers.jumuah' : `prayers.${p}`);
+    };
+    const text = t(`tree.act.${caption.key}`, {
+      prayer: caption.prayer ? prayer(caption.prayer) : '',
+      sunnah: caption.sunnah ? t(`sunnah.line.${caption.sunnah}`) : '',
+      n: localizeDigits(caption.juz ?? 0, digits),
+    });
+    return caption.more ? `${text} · +${localizeDigits(caption.more, digits)}` : text;
+  }, [caption, play, t, digits]);
+
   const box = {
     position: 'absolute',
     top,
@@ -285,71 +304,52 @@ export const LivingTree = memo(function LivingTree({
     height: TREE_HEIGHT,
     transform: flip,
     // Laid out in physical coordinates, like the picture and the prayer ring: in Arabic, `left` would otherwise mean
-    // right and the motion, its pill halo and the taps would land mirrored.
+    // right and the taps would land mirrored.
     direction: 'ltr',
   } as const;
-  const atOldZoom = [{ translateY: PIVOT }, { scale: handover?.ratio ?? 1 }, { translateY: -PIVOT }];
+  const dawn = getScheme() === 'light';
   return (
-    <View pointerEvents="box-none" style={box}>
-      {/* The incoming still layer (the glow, the soil, the roots), under the main picture: over it, it would veil the
-          old crown. Drawn at the old zoom. */}
-      {handover ? (
-        <Animated.View pointerEvents="none" style={{ ...LAYER, opacity: inAndOut, transform: atOldZoom }}>
-          <Image source={{ uri: backOf(handover.uri) }} style={LAYER} contentFit="fill" transition={0} onLoad={() => onIncoming('back')} />
-        </Animated.View>
-      ) : null}
-      {shown ? (
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            width: DESIGN_WIDTH,
-            height: TREE_HEIGHT,
-            // Always the animated value (0 and 2 both show it): swapping it for a plain 1 can blank the view for a frame.
-            opacity: outAndIn,
-            transform: [{ translateY: PIVOT }, { scale: camera }, { translateY: -PIVOT }],
-          }}
-        >
-          {/* The still layer: the glow, the soil and the roots never move. */}
-          <Image source={{ uri: backOf(shown.uri) }} style={LAYER} contentFit="fill" transition={0} onLoad={() => onMain('back', shown.uri)} />
-          {/* Only the tree itself sways, about its foot on the ground (a clear picture: nothing behind it moves). */}
-          <Sway active={ambient} pivot={PIVOT}>
-            <Image source={{ uri: shown.uri }} style={{ width: DESIGN_WIDTH, height: TREE_HEIGHT }} contentFit="fill" transition={0} onLoad={() => onMain('tree', shown.uri)} />
-          </Sway>
-          {/* The motes of light in the air, over the tree: they stay still while it sways. */}
-          <Image source={{ uri: airOf(shown.uri) }} style={LAYER} contentFit="fill" transition={0} onLoad={() => onMain('air', shown.uri)} />
-        </Animated.View>
-      ) : null}
-      {handover ? (
-        <Animated.View
-          pointerEvents="none"
-          style={{ ...LAYER, opacity: inAndOut, transform: atOldZoom }}
-        >
-          <Image source={{ uri: handover.uri }} style={LAYER} contentFit="fill" transition={0} onLoad={() => onIncoming('tree')} />
-          <Image source={{ uri: airOf(handover.uri) }} style={LAYER} contentFit="fill" transition={0} onLoad={() => onIncoming('air')} />
-        </Animated.View>
-      ) : null}
-      {ambient ? <Lights cx={crown[0]} cy={crown[1]} r={110 * k} /> : null}
-      {steps.length ? <ReplayLayer steps={steps} haptics={haptics} leaving={leaving} onDone={() => finish(false)} /> : null}
-      {steps.length && !handover ? <Pressable accessibilityRole="button" onPress={() => finish(true)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /> : null}
-      {onElement && !steps.length && !handover
-        ? places
-            .filter((e) => e.kind === 'blossom' || e.kind === 'fruit')
-            .map((e) => (
+    <>
+      <View pointerEvents="box-none" style={box}>
+        {/* The last still picture, until the living one has faded in. */}
+        {last && !appeared ? (
+          <View pointerEvents="none" style={LAYER}>
+            <Image source={{ uri: backOf(last) }} style={LAYER} contentFit="fill" transition={0} />
+            <Image source={{ uri: last }} style={LAYER} contentFit="fill" transition={0} />
+            <Image source={{ uri: airOf(last) }} style={LAYER} contentFit="fill" transition={0} />
+          </View>
+        ) : null}
+        {view ? (
+          <Animated.View pointerEvents="none" style={[LAYER, appearStyle]}>
+            <TreeCanvas stage={view.stage} under={view.under} fade={fade} clock={clock} moving={moving} act={view.play ? act : null} lights={!reduced} width={DESIGN_WIDTH} bleed={bleed} />
+          </Animated.View>
+        ) : null}
+        {view?.play ? <Pressable accessibilityRole="button" accessibilityLabel={line} onPress={() => finish(true)} style={LAYER} /> : null}
+        {onElement
+          ? places.map((e) => (
               <Pressable
                 key={e.id}
                 accessibilityRole="button"
-                accessibilityLabel={e.kind}
+                accessibilityLabel={e.id}
                 onPress={() => onElement(e.id)}
-                style={{
-                  position: 'absolute',
-                  left: e.x - 22,
-                  top: e.y - 22,
-                  width: 44,
-                  height: 44,
-                }}
+                style={{ position: 'absolute', left: e.x - 22, top: e.y - 22, width: 44, height: 44 }}
               />
             ))
-        : null}
-    </View>
+          : null}
+      </View>
+      {/* Outside the mirrored box, so its words read the right way; React Native text, so Arabic is shaped. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[{ position: 'absolute', top: top + CAPTION_TOP, left: (width - DESIGN_WIDTH) / 2, width: DESIGN_WIDTH, alignItems: 'center' }, captionStyle]}
+      >
+        {line ? (
+          <View style={{ borderRadius: 14, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: dawn ? 'rgba(255,253,247,0.9)' : 'rgba(12,24,20,0.78)' }}>
+            <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.semibold, fontSize: 14, lineHeight: 22, color: dawn ? '#6B4A10' : '#F0CF85' }}>
+              {line}
+            </Text>
+          </View>
+        ) : null}
+      </Animated.View>
+    </>
   );
 });

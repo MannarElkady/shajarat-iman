@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DEFAULT_AZKAR, EVERY_CHOICES, HOLD_CHOICES, OFFSET_CHOICES, type AzkarSettings, type AzkarSound, type EveryMin, type HoldSec, type TasbeehSettings } from '@/features/azkar/azkar';
@@ -47,7 +47,7 @@ export default function AzkarSettingsScreen() {
     <>
       <SettingsRow
         label={t(`azkar.${time}`)}
-        value={t('azkar.cardHint')}
+        value={t(Platform.OS === 'ios' ? 'azkar.cardHintIos' : 'azkar.cardHint')}
         right={<Toggle value={a[time].on} label={t(`azkar.${time}`)} onChange={(v) => saveA({ ...a, [time]: { ...a[time], on: v } })} />}
       />
       {a[time].on ? (

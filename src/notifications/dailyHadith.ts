@@ -86,7 +86,7 @@ export async function scheduleDailyHadithNotifications(entries: OverlayEntry[], 
   for (const e of entries) {
     await Notifications.scheduleNotificationAsync({
       identifier: `${DAILY_HADITH_PREFIX}${e.date}`,
-      content: { title: e.s.notifTitle, body: e.s.notifBody, data: { kind: 'hadith', url: `/hadith/h/${e.s.link.split('/').pop()}` } },
+      content: { title: e.s.notifTitle, body: e.s.notifBody, data: { kind: 'hadith', windowEndMs: e.windowEndMs, url: `/hadith/h/${e.s.link.split('/').pop()}` } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: e.atMs, channelId: CHANNEL },
     });
   }

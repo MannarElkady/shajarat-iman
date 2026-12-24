@@ -33,7 +33,7 @@ export function AyahPeek({ content, surahName, ayah, onClose }: Props) {
               ayah: localizeDigits(ayah, digits),
             })}
           </AppText>
-          <ScrollView style={{ maxHeight: height * 0.45 }}>
+          <ScrollView nestedScrollEnabled style={{ maxHeight: height * 0.45 }}>
             <AppText style={styles.quran}>{`${content.ar[ayah - 1]} ﴿${localizeDigits(ayah, 'arab')}﴾`}</AppText>
             {language === 'en' ? <AppText style={styles.translation}>{content.en[ayah - 1]}</AppText> : null}
           </ScrollView>

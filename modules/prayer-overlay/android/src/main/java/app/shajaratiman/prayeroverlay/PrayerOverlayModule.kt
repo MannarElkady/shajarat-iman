@@ -32,6 +32,12 @@ class PrayerOverlayModule : Module() {
       Recitation.onState = null
     }
 
+    // How far the screen is turned from upright, in degrees: the compass measures from the top of the phone.
+    Function("screenTurn") {
+      val displays = context.getSystemService(android.content.Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
+      (displays.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.rotation ?: 0) * 90
+    }
+
     Function("canDrawOverlays") { Settings.canDrawOverlays(context) }
 
     Function("canScheduleExact") { Scheduler.canExact(context) }
@@ -88,6 +94,7 @@ class PrayerOverlayModule : Module() {
     /** Development: show one entry's card right now (for screenshots and tests). */
     Function("preview") { json: String ->
       val e = Entry.from(org.json.JSONObject(json))
+      if (e.kind == "live") return@Function Fallback.postLive(context, e)
       // Same rule as a real alarm: without the overlay permission the notification is shown.
       AlarmReceiver.fire(context, e, overlay = android.provider.Settings.canDrawOverlays(context))
     }

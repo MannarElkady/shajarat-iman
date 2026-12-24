@@ -9,7 +9,7 @@ import { methodForCountry } from '@/features/prayer/methods';
 import { ZERO_TUNE, type CalcSettings, type DayTimes, type Prayer, type Tune } from '@/features/prayer/types';
 import { loadAnchors } from '@/features/habit/planRepo';
 import { getAzkar, getTasbeeh } from '@/features/azkar/azkarRepo';
-import { rescheduleCards } from '@/notifications/cards';
+import { rescheduleCards, type CardContext } from '@/notifications/cards';
 import { getAlerts } from '@/features/prayer/alertsRepo';
 import { getJumuahTime } from '@/features/prayer/jumuahRepo';
 import { pushWidgets } from '@/features/widgets/pushWidgets';
@@ -33,8 +33,9 @@ type PrayerStoreState = {
   stale: boolean;
   hydrate: () => void;
   setPlace: (place: Place) => Promise<void>;
-  setMethod: (method: number) => Promise<void>;
-  setSchool: (school: 0 | 1) => Promise<void>;
+  /** False: the new times could not be fetched, so the old choice and its times are kept. */
+  setMethod: (method: number) => Promise<boolean>;
+  setSchool: (school: 0 | 1) => Promise<boolean>;
   setTune: (prayer: Prayer, minutes: number) => Promise<void>;
   /** Re-fetch the times and re-plan the cards; overlapping calls share one run (a second run follows if asked meanwhile). */
   refresh: () => Promise<void>;
@@ -76,19 +77,9 @@ export const usePrayerStore = create<PrayerStoreState>((set, get) => ({
     await get().refresh();
   },
 
-  setMethod: async (method) => {
-    const calc = { ...get().calc, method, methodManual: true };
-    setSetting('calc', calc);
-    set({ calc });
-    await get().refresh();
-  },
+  setMethod: (method) => changeCalc({ method, methodManual: true }),
 
-  setSchool: async (school) => {
-    const calc = { ...get().calc, school };
-    setSetting('calc', calc);
-    set({ calc });
-    await get().refresh();
-  },
+  setSchool: (school) => changeCalc({ school }),
 
   setTune: async (prayer, minutes) => {
     const calc = { ...get().calc, tune: { ...get().calc.tune, [prayer]: Math.max(-30, Math.min(30, minutes)) } };
@@ -124,6 +115,21 @@ export const usePrayerStore = create<PrayerStoreState>((set, get) => ({
   },
 }));
 
+/** A change that needs new times: fetch them first, and keep the choice only if they came. */
+async function changeCalc(change: Partial<Calc>): Promise<boolean> {
+  const { place, calc } = usePrayerStore.getState();
+  if (place) {
+    const { days, failed } = await ensureDays(settingsOf(place, { ...calc, ...change }), new Date());
+    if (failed || !days.length) return false;
+  }
+  // Read again: another setting may have changed while fetching.
+  const next = { ...usePrayerStore.getState().calc, ...change };
+  setSetting('calc', next);
+  usePrayerStore.setState({ calc: next });
+  await usePrayerStore.getState().refresh();
+  return true;
+}
+
 let running: Promise<void> | null = null;
 let again = false;
 let soon: ReturnType<typeof setTimeout> | null = null;
@@ -136,6 +142,31 @@ AppState.addEventListener('change', (state) => {
     void usePrayerStore.getState().refresh();
   }
 });
+
+/** What the prayer cards say and follow, from the saved settings. */
+export function cardContext(days: DayTimes[], logged: Set<string>): CardContext {
+  const { language, digits, onboarded } = useAppStore.getState();
+  return {
+    story: onboarded ? cardStoryFor(days, language, digits) : undefined,
+    quranOffsetMin: getSetting<number>('quranOffsetMin', 20),
+    lang: language,
+    digits,
+    sound: useSoundStore.getState(),
+    anchors: loadAnchors(),
+    jumuahTime: getJumuahTime(),
+    alerts: getAlerts(),
+    paused: useHabitStore.getState().paused,
+    sunnah: useHabitStore.getState().sunnahUnlocked,
+    naflSound: getSetting<string>('naflSound', 'silent'),
+    azkar: getAzkar(),
+    tasbeeh: getTasbeeh(),
+    theme: useThemeStore.getState().mode,
+    days,
+    trackingStartMs: trackingStartMs(),
+    isPaused: isPausedFn(),
+    missed: (atMs) => missedBy(atMs, days, useHabitStore.getState().qada, logged, trackingSince(), trackingStartMs(), isPausedFn()),
+  };
+}
 
 async function runRefresh(): Promise<void> {
   const get = usePrayerStore.getState;
@@ -154,29 +185,10 @@ async function runRefresh(): Promise<void> {
       try {
         // Drain answers recorded natively, apply auto-qada, then (re)schedule the prayer cards (F10).
         const logged = useHabitStore.getState().sync(days);
-        const { language, digits, onboarded } = useAppStore.getState();
+        const { language, onboarded } = useAppStore.getState();
         // Open tonight's part if it is due, before the cards describe it.
         if (onboarded) useStoryStore.getState().refresh(days);
-        await rescheduleCards(days, logged, {
-          story: onboarded ? cardStoryFor(days, language, digits) : undefined,
-          quranOffsetMin: getSetting<number>('quranOffsetMin', 20),
-          lang: language,
-          digits,
-          sound: useSoundStore.getState(),
-          anchors: loadAnchors(),
-          jumuahTime: getJumuahTime(),
-          alerts: getAlerts(),
-          paused: useHabitStore.getState().paused,
-          sunnah: useHabitStore.getState().sunnahUnlocked,
-          naflSound: getSetting<string>('naflSound', 'silent'),
-          azkar: getAzkar(),
-          tasbeeh: getTasbeeh(),
-          theme: useThemeStore.getState().mode,
-          days,
-          trackingStartMs: trackingStartMs(),
-          isPaused: isPausedFn(),
-          missed: (atMs) => missedBy(atMs, days, useHabitStore.getState().qada, logged, trackingSince(), trackingStartMs(), isPausedFn()),
-        });
+        await rescheduleCards(days, logged, cardContext(days, logged));
         // The home-screen widgets follow the same times and records (D98).
         pushWidgets(days);
         // The prayer blocks in the phone's calendar (M8).

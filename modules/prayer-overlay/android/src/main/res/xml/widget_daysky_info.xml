@@ -7,7 +7,7 @@
   android:targetCellWidth="4"
   android:targetCellHeight="2"
   android:resizeMode="horizontal|vertical"
-  android:updatePeriodMillis="0"
+  android:updatePeriodMillis="21600000"
   android:initialLayout="@layout/widget_arches"
   android:previewImage="@drawable/widget_preview_arches"
   android:description="@string/widget_arches_desc"

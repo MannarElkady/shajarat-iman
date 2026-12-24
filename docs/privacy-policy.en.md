@@ -1,6 +1,6 @@
 # Privacy policy — Shajarat al-Iman
 
-_Last updated: 8 December 2026_
+_Last updated: 24 December 2026_
 
 ## In short
 
@@ -8,7 +8,7 @@ No account, no ads, no tracking or analytics. What you record stays on your phon
 
 ## Stays on your device only
 
-Your recorded prayers, make-ups, plan and times, what you read of the Quran and the stories, and your settings. We send them nowhere and have no server to receive them.
+Your recorded prayers, make-ups, plan and times, what you read of the Quran and the stories, and your settings. We send them nowhere and have no server to receive them. They are also left out of the phone's own cloud copy: Android's automatic backup to Google is turned off for the app, and on iPhone the app's database is excluded from iCloud backup. If you change or lose your phone, only a backup file you saved yourself brings them back.
 
 ## Sent only to provide the service
 
@@ -22,11 +22,11 @@ These services receive the request as any website does (for example your IP addr
 
 ## Permissions
 
-Location (only while in use, never in the background), notifications, exact alarms, and display over other apps for the prayer card.
+Location (only while in use, never in the background) and notifications. On Android also exact alarms, and display over other apps for the prayer card. On iPhone also alarms, for the full adhan.
 
 ## Backup (optional)
 
-When you tap "Save a backup" the app creates one file on your phone with your prayers, stories, fruit and settings, and opens Android's share sheet so you keep it wherever you choose. The app sends the file to no server and we never see it; only you decide where it is saved.
+When you tap "Save a backup" the app creates one file on your phone with your prayers, stories, fruit and settings, and opens the phone's share sheet so you keep it wherever you choose. The app sends the file to no server and we never see it; only you decide where it is saved.
 
 ## Travel mode and prayer silence (optional)
 

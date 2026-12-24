@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>البطاقات والوضع الأفقي</title>
+<meta name="claude:search" content="Design page, in Arabic, for a prayer app's cards. Phone mock-ups show each prayer card upright and sideways on Android and iPhone, the cards on the Today screen, the sideways layouts, the lock screen and always-on display, and small new messages. Buttons switch the card, the colours (night or dawn) and the language. Night green and gold. Also: prayer card design, landscape mode, widget mock-up.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Amiri+Quran&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="wrap">
+<h1>البطاقات والوضع الأفقي</h1>
+<p>كل ما سيتغيّر شكله في التطبيق، على أندرويد وآيفون. النصوص والأدعية من التطبيق نفسه، والأوقات والأعداد مثال.</p>
+</header>
+<div id="bar"><div class="wrap">
+<div class="seg" role="group" aria-label="الألوان"><button data-set="light" data-v="0">ليل</button><button data-set="light" data-v="1">فجر</button></div>
+<div class="seg" role="group" aria-label="لغة التطبيق"><button data-set="en" data-v="0">عربي</button><button data-set="en" data-v="1">English</button></div>
+<div class="seg" role="group" aria-label="حجم الخط"><button data-set="big" data-v="0">خط عادي</button><button data-set="big" data-v="1">خط كبير</button></div>
+</div></div>
+<main>
+<section id="cards" class="wrap">
+<h2>بطاقة الصلاة</h2>
+<p>الأزرار ظاهرة دائمًا: العنوان ثابت، والوسط وحده يتحرك إن طال النص. وبالعرض تقف الأزرار بجانب النص بدل أن تختفي تحته. اضغط الأزرار لتجرّبها.</p>
+<div class="pick"><b>الأدعية في البطاقة</b><div class="seg" role="group" aria-label="الأدعية في البطاقة"><button data-set="dua" data-v="1">تبويبات</button><button data-set="dua" data-v="2">دعاء واحد</button><button data-set="dua" data-v="0">مطويّة</button></div>
+<ul><li><b>تبويبات:</b> دعاء واحد مفتوح، وتبدّل بينها بضغطة. حجم البطاقة لا يتغيّر.</li><li><b>دعاء واحد:</b> دعاء هذه اللحظة فقط، ولا شيء يُضغط.</li><li><b>مطويّة:</b> التصميم السابق.</li></ul></div>
+<div class="chips" id="kinds" role="group" aria-label="نوع البطاقة"></div>
+<div id="stage"></div>
+</section>
+<section id="iphone" class="wrap">
+<h2>آيفون: إشعار ثم بطاقة</h2>
+<p>لا تسمح Apple ببطاقة فوق التطبيقات. يصل الأذان إشعارًا بأزراره، وعند فتح التطبيق تظهر البطاقة نفسها داخله. صوت الأذان مقطع من نحو ٣٠ ثانية.</p>
+<div class="frames three" id="ios"></div>
+</section>
+<section id="today" class="wrap">
+<h2>بطاقات شاشة اليوم</h2>
+<p>شكل واحد لكل البطاقات: أيقونة، ثم عنوان وسطر. السهم يعني أنها تفتح شيئًا. وإن كان لها زرّان فلهما سطر وحدهما، فلا يضيق النص.</p>
+<div id="list"></div>
+</section>
+<section id="wide" class="wrap">
+<h2>شاشة اليوم بالعرض</h2>
+<p>الشجرة كاملة في جهة، والتاريخ والهدف والبطاقات والتبويبات في الجهة الأخرى. الشجرة هي نفسها ولا يتغيّر رسمها.</p>
+<div class="frames" id="wideToday"></div>
+</section>
+<section id="screens" class="wrap">
+<h2>بقية الشاشات بالعرض</h2>
+<p>لا نصّ تحت الكاميرا ولا خلف شريط النظام. النوافذ السفلية لا تتجاوز طول الشاشة، ووسطها يتحرك.</p>
+<div class="frames two" id="others"></div>
+</section>
+<section id="lock" class="wrap">
+<h2>شاشة القفل والشاشة الدائمة</h2>
+<p>خطوط رفيعة بلون واحد لتبقى واضحة وتوفّر البطارية. أوراق الشجرة الخمس هي صلوات اليوم: الممتلئة صُلّيت، والفارغة باقية.</p>
+<div class="frames three" id="locks"></div>
+<p class="note">ظهر Now Bar على هاتفك بعد تشغيل «الإشعارات الحية لكل التطبيقات». وأضفنا ما قد يُظهره من دونها، ولم يُجرَّب بعد. ولم أجد طريقة معلنة لإضافة بطاقة إلى Now Brief.</p>
+</section>
+<section id="nowbar" class="wrap">
+<h2>محتوى Now Bar</h2>
+<p>تصميم واحد يجمع «الورقة» و«لون السماء». يظهر الشريط في آخر ٣٠ دقيقة قبل الصلاة فقط، وبلغة الهاتف لا بلغة التطبيق. سامسونج هي التي ترسمه، ولا يستطيع التطبيق نقل النص داخله، لذلك السطران قصيران ويُقرآن معًا.</p>
+<div class="frames bits" id="nowbars"></div>
+<p class="note">الرسم تقريبي، والشكل النهائي نراه على هاتفك: قد يقف الشريط على اليسار في الهاتف العربي أيضًا، وقد لا ترسم سامسونج الألوان أو خط الورقة. العدّاد في شريط الحالة يكتب الدقائق بالضبط. أما «أقل من» فيتغيّر عند ٣٠ و٢٠ و١٠ و٥ دقائق، ويبقى صحيحًا حتى لو تأخّر التحديث.</p>
+</section>
+<section id="widgets" class="wrap">
+<h2>ودجت الشاشة الرئيسية لا تفرغ</h2>
+<p>تُعطى الودجت اليوم مواقيت ٣ أيام فقط ثم تفرغ. ستُعطى ٣٠ يومًا، ويجدّدها التطبيق كل يوم دون أن تفتحه. شكل الودجات الست لا يتغيّر.</p>
+<div class="frames three" id="widgetsList"></div>
+</section>
+<section id="small" class="wrap">
+<h2>رسائل جديدة صغيرة</h2>
+<div class="frames bits" id="bits"></div>
+</section>
+</main>
+<script src="dist/engine.js"></script>
+<script src="dist/render.js"></script>
+<script src="dist/texts.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

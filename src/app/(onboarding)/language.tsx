@@ -93,7 +93,7 @@ export default function LanguageScreen() {
 
 const styles = makeStyles(() =>
   StyleSheet.create({
-    body: { flex: 1, alignItems: 'center', paddingHorizontal: 24 },
+    body: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 24 },
     tree: { alignItems: 'center' },
     title: {
       marginTop: 18,

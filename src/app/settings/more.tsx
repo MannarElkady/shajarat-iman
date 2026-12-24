@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useThemeStore, type AppearanceMode } from '@/state/themeStore';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getSetting, setSetting } from '@/db/settingsRepo';
@@ -40,6 +40,18 @@ export default function MoreScreen() {
   const { celebrations, setCelebrations, reduceSwitch, setReduce } = useMotionStore();
   const [offset, setOffset] = useState(() => getSetting<number>('quranOffsetMin', 20));
   const toggle = (o: Open) => setOpen(open === o ? null : o);
+  // The method or Asr school could not be changed without a connection: say so for a few seconds.
+  const [kept, setKept] = useState(false);
+  useEffect(() => {
+    if (!kept) return;
+    AccessibilityInfo.announceForAccessibility(`${t('more.notChanged')}. ${t('more.notChangedHint')}`);
+    const timer = setTimeout(() => setKept(false), 6000);
+    return () => clearTimeout(timer);
+  }, [kept, t]);
+  const change = async (done: Promise<boolean>) => {
+    setKept(false);
+    if (!(await done)) setKept(true);
+  };
   const signed = (n: number) => localizeDigits(n > 0 ? `+${n}` : `${n}`, digits);
   const weekend = useAppStore((s) => s.weekend);
   const setWeekendDays = useAppStore((s) => s.setWeekendDays);
@@ -65,7 +77,7 @@ export default function MoreScreen() {
                       accessibilityState={{ checked: on }}
                       onPress={() => {
                         setOpen(null);
-                        if (!on) void setMethod(m.id);
+                        if (!on) void change(setMethod(m.id));
                       }}
                       style={[styles.option, on && styles.optionOn]}
                     >
@@ -94,7 +106,7 @@ export default function MoreScreen() {
                       accessibilityState={{ checked: on }}
                       onPress={() => {
                         setOpen(null);
-                        if (!on) void setSchool(s);
+                        if (!on) void change(setSchool(s));
                       }}
                       style={[styles.option, on && styles.optionOn]}
                     >
@@ -321,6 +333,12 @@ export default function MoreScreen() {
             <SettingsRow label={t('privacy.title')} chevron last onPress={() => router.push('/settings/privacy')} />
           </SettingsCard>
         </ScrollView>
+        {kept ? (
+          <Pressable accessibilityRole="button" onPress={() => setKept(false)} style={styles.notice}>
+            <AppText style={styles.noticeTitle}>{t('more.notChanged')}</AppText>
+            <AppText style={styles.switchHint}>{t('more.notChangedHint')}</AppText>
+          </Pressable>
+        ) : null}
       </SafeAreaView>
     </ScreenBackground>
   );
@@ -341,6 +359,8 @@ const styles = makeStyles(() =>
       borderBottomColor: colors.hairline,
     },
     switchLast: { borderBottomWidth: 0 },
+    notice: { borderRadius: 18, borderWidth: 1, borderColor: colors.borderGold, backgroundColor: colors.groundTop, padding: 14, marginBottom: 8 },
+    noticeTitle: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 23, color: colors.text },
     switchText: { flex: 1 },
     switchLabel: {
       fontFamily: fonts.semibold,

@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 import { colors, gradients, makeStyles, starColor } from '@/ui/theme';
@@ -20,8 +21,11 @@ const STARS = [
 ] as const;
 
 /** The style D ground: vertical gradient + a few faint stars (both themes; only their colour differs). */
-/** `narrow`: content stays at most 640 wide, centred (tablets); Today lays itself out. */
-export function ScreenBackground({ children, stars = true, narrow = true }: { children: ReactNode; stars?: boolean; narrow?: boolean }) {
+/** `narrow`: content stays at most 640 wide, centred (tablets); Today lays itself out. `wide`: room for two columns sideways. */
+export function ScreenBackground({ children, stars = true, narrow = true, wide = false }: { children: ReactNode; stars?: boolean; narrow?: boolean; wide?: boolean }) {
+  // Sideways the camera cutout is at a side.
+  const insets = useSafeAreaInsets();
+  const sides = Math.max(insets.left, insets.right);
   return (
     <View style={styles.root}>
       <LinearGradient colors={gradients.ground} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
@@ -32,7 +36,13 @@ export function ScreenBackground({ children, stars = true, narrow = true }: { ch
           ))}
         </Svg>
       )}
-      {narrow ? <View style={styles.narrow}>{children}</View> : children}
+      {narrow ? (
+        <View style={[styles.sides, { paddingHorizontal: sides }]}>
+          <View style={[styles.narrow, wide && styles.wide]}>{children}</View>
+        </View>
+      ) : (
+        children
+      )}
     </View>
   );
 }
@@ -40,7 +50,9 @@ export function ScreenBackground({ children, stars = true, narrow = true }: { ch
 const styles = makeStyles(() =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.groundTop },
+    sides: { flex: 1 },
     narrow: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },
+    wide: { maxWidth: 900 },
     stars: { position: 'absolute', top: 0, start: 0, end: 0 },
   }),
 );

@@ -2,11 +2,16 @@
  * Draws a tree model straight onto an off-screen Skia surface and returns a PNG. No React is involved:
  * building thousands of nodes through the reconciler was the slow part of the first version.
  */
-import { BlurStyle, ImageFormat, PaintStyle, Skia, StrokeCap, StrokeJoin, TileMode, type SkCanvas, type SkPaint } from '@shopify/react-native-skia';
+import { BlurStyle, ImageFormat, PaintStyle, Skia, StrokeCap, StrokeJoin, TileMode, type SkCanvas, type SkPaint, type SkPath } from 'react-native-skia';
 
 import { displayScale } from './camera';
+import { dewArt, fireflyArt, leafArt } from './living/art';
+import { forDawn } from './living/dawn';
+import { beadRadius, hostAngle, onLeaf, REST } from './living/guests';
+import { TREE } from './living/space';
+import type { LivingModel } from './living/tree';
 import type { Paint, Shape } from './shapes';
-import { TREE, type TreeModel } from './tree';
+import { getScheme } from '@/ui/theme';
 
 export const DESIGN_WIDTH = 390;
 export const TREE_HEIGHT = 790;
@@ -31,9 +36,18 @@ function paintFor(color: Paint, stroke: number | null): SkPaint {
   return paint;
 }
 
-function drawShapes(canvas: SkCanvas, shapes: Shape[]) {
+/** A path Skia cannot read is left out: one bad shape must not cost the whole picture. */
+function pathOf(d: string): SkPath | null {
+  try {
+    return Skia.Path.MakeFromSVGString(d);
+  } catch {
+    return null;
+  }
+}
+
+export function drawShapes(canvas: SkCanvas, shapes: Shape[]) {
   for (const s of shapes) {
-    const path = Skia.Path.MakeFromSVGString(s.d);
+    const path = pathOf(s.d);
     if (!path) continue;
     const faded = s.opacity !== undefined && s.opacity !== 1;
     if (faded) {
@@ -52,23 +66,25 @@ function drawShapes(canvas: SkCanvas, shapes: Shape[]) {
   }
 }
 
-/** The scene in three pictures, `bake` times the 390 × 790 design size: `back` = the glow, the soil and the roots, which
- * never move; `tree` = the trunk and crown alone on a clear ground, the only part the steady sway moves; `air` = the
- * motes of light around the crown, over the tree, still like the back (lights in the air do not lean with the branches). */
+/** The tree at rest in three pictures, `bake` times the 390 × 790 design size: `back` = the soil and the roots;
+ * `tree` = the trunk and crown alone on a clear ground; `air` = the motes of light around the crown. Other screens
+ * show them, and Today does while the living tree is being made. */
 export type ScenePng = { tree: Uint8Array; back: Uint8Array; air: Uint8Array };
 
-export function paintScene(model: TreeModel, bake: number): ScenePng | null {
-  const back = paintBack(model, bake);
-  const tree = paintTree(model, bake, model.shapes);
-  const air = paintTree(model, bake, model.air);
+export async function paintScene(model: LivingModel, bake: number): Promise<ScenePng | null> {
+  const [back, tree, air] = await Promise.all([paintBack(model, bake), paintTree(model, bake), paintAir(model, bake)]);
   return back && tree && air ? { back, tree, air } : null;
 }
 
+/** Null when the phone cannot give a surface (no memory, or no GPU for Skia). */
 function surfaceOf(bake: number) {
-  const surface = Skia.Surface.MakeOffscreen(DESIGN_WIDTH * bake, TREE_HEIGHT * bake);
-  if (!surface) return null;
-  surface.getCanvas().scale(bake, bake);
-  return surface;
+  try {
+    const surface = Skia.Surface.MakeOffscreen(DESIGN_WIDTH * bake, TREE_HEIGHT * bake);
+    surface?.getCanvas().scale(bake, bake);
+    return surface;
+  } catch {
+    return null;
+  }
 }
 
 function png(surface: NonNullable<ReturnType<typeof surfaceOf>>) {
@@ -76,35 +92,82 @@ function png(surface: NonNullable<ReturnType<typeof surfaceOf>>) {
   return surface.makeImageSnapshot().encodeToBytes(ImageFormat.PNG, 100);
 }
 
-/** The still layer: glow, soil and roots. Ground and roots fade in with the tree; the roots grow with it, about the ground point. */
-function paintBack(model: TreeModel, bake: number): Uint8Array | null {
+/** Draws with the camera's zoom about the ground point; `tree`: the shapes are in tree space. */
+function framed(canvas: SkCanvas, model: LivingModel, tree: boolean, draw: () => void) {
+  const z = displayScale(model.scale) * (tree ? TREE.unit : 1);
+  canvas.save();
+  canvas.translate(TREE.cx, TREE.groundY);
+  canvas.scale(z, z);
+  canvas.translate(-TREE.cx, -(tree ? TREE.base : TREE.groundY));
+  draw();
+  canvas.restore();
+}
+
+/** The still layer: soil and roots. */
+async function paintBack(model: LivingModel, bake: number): Promise<Uint8Array | null> {
   const surface = surfaceOf(bake);
   if (!surface) return null;
   const canvas = surface.getCanvas();
+  // The soil stays its own size: the camera zooms the tree and its roots.
   const layer = Skia.Paint();
   layer.setAlphaf(model.groundAlpha);
   canvas.saveLayer(layer);
   drawShapes(canvas, model.ground);
-  canvas.save();
-  canvas.translate(TREE.cx, TREE.groundY);
-  canvas.scale(displayScale(model.scale), displayScale(model.scale));
-  canvas.translate(-TREE.cx, -TREE.groundY);
-  drawShapes(canvas, model.roots);
   canvas.restore();
-  canvas.restore();
+  framed(canvas, model, false, () => drawShapes(canvas, model.roots.still));
   return png(surface);
 }
 
-/** Shapes in tree space (the tree alone, or the air over it) on a clear ground. */
-function paintTree(model: TreeModel, bake: number, shapes: Shape[]): Uint8Array | null {
+/** Trunk, branches, leaves and what rests on them, in the order the living canvas draws them. */
+async function paintTree(model: LivingModel, bake: number): Promise<Uint8Array | null> {
   const surface = surfaceOf(bake);
   if (!surface) return null;
   const canvas = surface.getCanvas();
-  canvas.save();
-  canvas.translate(TREE.cx, TREE.groundY);
-  canvas.scale(TREE.unit * displayScale(model.scale), TREE.unit * displayScale(model.scale));
-  canvas.translate(-TREE.cx, -TREE.base);
-  drawShapes(canvas, shapes);
-  canvas.restore();
+  framed(canvas, model, true, () => {
+    drawShapes(canvas, model.trunkBack);
+    drawShapes(canvas, model.trunk);
+    for (const o of model.owners) drawShapes(canvas, o.back);
+    drawShapes(canvas, model.innerLight);
+    for (const o of model.owners) drawShapes(canvas, [...o.wood, ...o.front]);
+    const resting = new Map(model.guests.map((q) => [q.leaf, REST[q.kind]]));
+    for (const l of model.flutter) {
+      const pose = resting.get(l.key);
+      const [body, half] = leafArt(0, 0, l.size, 0, l);
+      canvas.save();
+      canvas.translate(l.x, l.y);
+      canvas.rotate((hostAngle(l, pose?.dip ?? 0) * 180) / Math.PI, 0, 0);
+      if (pose) canvas.scale(pose.swell, pose.swell);
+      drawShapes(canvas, [body]);
+      canvas.save();
+      // The lit half is on the side that faces up.
+      if (Math.cos(l.ang) < 0) canvas.scale(1, -1);
+      drawShapes(canvas, [half]);
+      canvas.restore();
+      if (l.line) drawShapes(canvas, [{ d: `M${l.size * 0.1} 0 L${l.size * 0.85} 0`, stroke: l.line.color, width: l.line.width }]);
+      canvas.restore();
+    }
+    for (const o of model.owners) drawShapes(canvas, o.top);
+    for (const o of model.owners) drawShapes(canvas, o.crest);
+    const leaves = new Map(model.flutter.map((l) => [l.key, l]));
+    for (const g of model.guests) {
+      const l = leaves.get(g.leaf);
+      if (!l) continue;
+      let art = g.kind === 'firefly' ? fireflyArt(0, 0, 0, 1, 1) : dewArt(0, 0, beadRadius(l, g.u), 0);
+      if (g.kind === 'firefly' && getScheme() === 'light') art = forDawn(art);
+      const [x, y] = onLeaf(l, g.u, REST[g.kind]);
+      canvas.save();
+      canvas.translate(x, y);
+      drawShapes(canvas, art);
+      canvas.restore();
+    }
+  });
+  return png(surface);
+}
+
+async function paintAir(model: LivingModel, bake: number): Promise<Uint8Array | null> {
+  const surface = surfaceOf(bake);
+  if (!surface) return null;
+  const canvas = surface.getCanvas();
+  framed(canvas, model, true, () => drawShapes(canvas, model.air));
   return png(surface);
 }

@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
-import { PrayerOverlay, type RecitationEvent } from '../../../modules/prayer-overlay';
+import type { RecitationEvent } from '../../../modules/prayer-overlay';
+import { ayahPlayer } from '@/features/quran/ayahPlayer';
 import { getReciter } from '@/features/quran/reciters';
 
 type State = { state: RecitationEvent['state'] | 'idle'; key: string; code: string };
@@ -13,7 +14,7 @@ let wired = false;
 function wire() {
   if (wired) return;
   wired = true;
-  PrayerOverlay.onRecitation((e) => useRecitation.setState({ state: e.state, key: e.key, code: e.code }));
+  ayahPlayer.listen((e) => useRecitation.setState({ state: e.state, key: e.key, code: e.code }));
 }
 
 /** Call once in a screen that shows recitation controls. */
@@ -28,11 +29,11 @@ export function playAyah(surah: number, ayah: number, folder?: string) {
   wire();
   const key = verseKey(surah, ayah);
   useRecitation.setState({ state: 'loading', key, code: '' });
-  PrayerOverlay.playAyah(key, folder ?? getReciter().folder);
+  ayahPlayer.play(key, folder ?? getReciter().folder);
 }
 
 export function stopAyah() {
-  PrayerOverlay.stopAyah();
+  ayahPlayer.stop();
   useRecitation.setState({ state: 'idle', key: '', code: '' });
 }
 

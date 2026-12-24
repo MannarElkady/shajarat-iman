@@ -33,3 +33,6 @@ export function setSetting<T>(key: string, value: T): void {
     .onConflictDoUpdate({ target: settings.key, set: { value: json, updatedAt: Date.now() } })
     .run();
 }
+
+/** Drops the read cache, after a transaction that wrote settings rolled back. */
+export const forgetSettings = () => cache.clear();

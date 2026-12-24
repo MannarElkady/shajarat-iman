@@ -31,7 +31,8 @@ function useMuteUntil() {
 }
 
 /** Small chips under the date on Today (design §٤٢): «مسافر · …» and «الهاتف صامت حتى … · أعِده الآن». Nothing when neither applies. */
-export function TodayChips({ top }: { top: number }) {
+/** `inline`: in the side column of Today sideways, in the flow instead of floating under the date. */
+export function TodayChips({ top, inline }: { top?: number; inline?: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
   const digits = useAppStore((s) => s.digits);
@@ -45,7 +46,7 @@ export function TodayChips({ top }: { top: number }) {
     return localizeDigits(`${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`, digits);
   };
   return (
-    <View pointerEvents="box-none" style={[styles.row, { top }]}>
+    <View pointerEvents="box-none" style={[styles.row, inline ? styles.inline : { top }]}>
       {until ? (
         <View style={styles.chip}>
           <AppText style={styles.text}>{t('mute.chip', { time: hm(until) })}</AppText>
@@ -74,6 +75,7 @@ export function TodayChips({ top }: { top: number }) {
 const styles = makeStyles(() =>
   StyleSheet.create({
     row: { position: 'absolute', start: 16, end: 16, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
+    inline: { position: 'relative', start: 0, end: 0 },
     chip: {
       minHeight: 32,
       flexDirection: 'row',

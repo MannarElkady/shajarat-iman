@@ -8,7 +8,7 @@ export const TABLES = ['prayer_log', 'qada_task', 'ladder_state', 'anchor', 'pau
 export type TableName = (typeof TABLES)[number];
 
 /** Settings that stay on the phone: caches, the onboarding step, the shown tree picture and device paths. */
-export const SETTINGS_EXCLUDED = new Set(['backupLast', 'prayerCache', 'onbStep', 'onboarded', 'treeLast', 'treeShown', 'calendarTab', 'adhanSound']);
+export const SETTINGS_EXCLUDED = new Set(['backupLast', 'backupClosed', 'prayerCache', 'onbStep', 'onboarded', 'treeLast', 'treeShown', 'treeLiving', 'calendarTab', 'adhanSound']);
 
 export const BACKUP_APP = 'shajarat-iman';
 export const BACKUP_VERSION = 1;

@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,11 +5,14 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
+import { backupDue } from '@/features/backup/reminder';
 import { pickContextCard } from '@/features/habit/contextCard';
+import { getSetting, setSetting } from '@/db/settingsRepo';
+import { TodayCard } from '@/ui/components/TodayCard';
+import { TAB_BAR_HEIGHT, useTodaySides } from '@/ui/components/todayLayout';
 import { answerQuestion, isOddNight, missedFastDays, pendingQuestion, ramadanDays, ramadanState, tonightNumber } from '@/features/ramadan/ramadan';
 import { getFasts, getFastsMadeUp, loadRamadanCtx, saveRamadanYears, setFast, setFastsMadeUp } from '@/features/ramadan/ramadanRepo';
 import { pausePeriods } from '@/features/habit/pause';
-import { RamadanCard } from '@/ui/components/RamadanCard';
 import { RamadanSky } from '@/ui/components/RamadanSky';
 import { nextInvitation } from '@/features/habit/invite';
 import { loadAnchors } from '@/features/habit/planRepo';
@@ -67,6 +69,9 @@ const NO_FASTS: never[] = [];
 /** Where the text under the ring starts, and the room kept for the floating tab bar (D102). */
 const BELOW_TOP = 528;
 const TAB_BAR_ROOM = 96;
+/** Sideways: the part of the 390-wide scene that must be on screen, from the top of the ring to the roots. */
+const SCENE_TOP = 100;
+const SCENE_BOTTOM = 565;
 
 /** The tree's content, rebuilt only when one of its inputs changes. */
 const dayKeyBack = (d: string, n: number) => localDayKey(addDays(new Date(`${d}T12:00:00`), -n));
@@ -120,10 +125,14 @@ export default function TodayScreen() {
   const [belowH, setBelowH] = useState(0);
   // Tablets (M6): the whole scene (ring, tree, cards) is laid out at the 390-wide design size and scaled up
   // as one picture, so the tree is never small on a big screen. Phones keep their own width at scale 1.
+  const { side, column, edge } = useTodaySides();
   const wide = width >= 600;
   const designH = BELOW_TOP + belowH + TAB_BAR_ROOM;
   const tabletScale = Math.max(1, Math.min((width * 0.92) / 390, (height - insets.top - insets.bottom) / designH, 2.2));
-  const frameW = wide ? 390 : width;
+  const frameW = wide || side ? 390 : width;
+  // Sideways the scene keeps its own drawing and is scaled into the space beside the column.
+  const beside = width - column - edge;
+  const sideScale = Math.min((height - insets.top - insets.bottom) / (SCENE_BOTTOM - SCENE_TOP), beside / 390, 1.6);
   const digits = useAppStore((s) => s.digits);
   // «أيام العذر» (D169): a bud icon beside the gear, for women only; it opens its sheet.
   const excusedShown = showsExcused(useAppStore((s) => s.gender));
@@ -261,8 +270,8 @@ export default function TodayScreen() {
   };
   // D145: the tree and ring keep their size on phones; a missed prayer is only marked (↺ badge) and the bottom card
   // opens the make-up sheet.
-  const scale = wide ? tabletScale : 1;
-  const contentH = Math.max(height, insets.top + designH * scale + insets.bottom);
+  const scale = side ? sideScale : wide ? tabletScale : 1;
+  const contentH = side ? height : Math.max(height, insets.top + designH * scale + insets.bottom);
   /** The ring's name for a prayer: «الجمعة» for Friday's Dhuhr while it applies (no qada for Jumu'ah). */
   const ringName = (p: Prayer) => t(`prayers.${nameKey(p, dayKey, { status: recs.get(recKey(dayKey, p))?.status, now, endsAt: friday?.ends })}`);
   // D139: one short line of what is left today (no numbers that grow with five prayers); the week count lives in the
@@ -379,6 +388,13 @@ export default function TodayScreen() {
     saveRamadanYears(next.years);
     setRamCtx(next);
   };
+  const [backupClosed, setBackupClosed] = useState(() => getSetting<number | null>('backupClosed', null));
+  const backupRemind = backupDue(
+    [...recs.values()].filter((r) => r.status !== 'qada_pending' || r.qadaDoneOn).length,
+    getSetting<number | null>('backupLast', null),
+    backupClosed,
+    now,
+  );
   // At most one context card (08 §Today).
   const card = pickContextCard({
     qada: !!nextQada,
@@ -390,6 +406,7 @@ export default function TodayScreen() {
     weekly: !!week,
     invite: !!invitation,
     season: seasonDue,
+    backup: backupRemind,
   });
   /** ✕ or «تم»: the week gets its row and the card goes away for this week. */
   const closeWeek = (helped: Parameters<typeof saveReflection>[0]['helped'], step: StepChip | null) => {
@@ -419,6 +436,156 @@ export default function TodayScreen() {
   const remaining = nextAt !== undefined ? Math.round((nextAt - now) / 1000) : null;
   const countdown = remaining !== null ? formatCountdown(remaining, digits) : null;
 
+  const statusAndCards = (
+    <>
+      <View style={styles.status}>
+        {status === 'loading' ? <AppText style={styles.statusText}>{t('today.loading')}</AppText> : null}
+        {status === 'offline' ? (
+          <View style={styles.offline}>
+            <AppText style={styles.offlineText}>{t('today.offline')}</AppText>
+            <Pressable accessibilityRole="button" onPress={() => void refresh()} style={styles.retry}>
+              <AppText style={styles.retryText}>{t('today.retry')}</AppText>
+            </Pressable>
+          </View>
+        ) : null}
+        {status === 'ready' && stale ? <AppText style={styles.staleText}>{t('today.stale')}</AppText> : null}
+        {status === 'ready' && paused ? <AppText style={styles.weekLine}>{t('today.paused')}</AppText> : null}
+        {status === 'ready' && !paused && awake.length ? (
+          <View style={styles.target}>
+            <View style={styles.plate}>
+              <CheckText style={styles.targetLine} color={colors.text} size={15}>
+                {leftLine}
+              </CheckText>
+            </View>
+            {ram.phase === 'ramadan' && ram.lastTen && isOddNight(nightNo) ? (
+              <AppText style={styles.weekLine}>{t('ramadan.qadr', { n: localizeDigits(nightNo, digits) })}</AppText>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+
+      <TravelCard />
+      {status === 'ready' ? <StoryCard onMakeUp={makeUpForStory} /> : null}
+
+      {card === 'qada' && nextQada ? (
+        // D145: ONE card that exists only while a prayer is waiting for make-up; it opens the make-up sheet.
+        <TodayCard
+          picture="makeUp"
+          title={t('today.qadaRecord')}
+          sub={qadaCardSub()}
+          one={{ label: t('today.qadaRecordBtn'), a11y: t('today.qadaRecord'), onPress: () => setMakeUp({ hot: nextQada.id, gate: false }) }}
+        />
+      ) : null}
+
+      {card === 'backup' ? (
+        <TodayCard
+          picture="save"
+          title={t('backup.remindTitle')}
+          sub={t('backup.remindSub')}
+          onClose={() => {
+            setSetting('backupClosed', now);
+            setBackupClosed(now);
+          }}
+          acts={[{ label: t('backup.save'), onPress: () => router.push('/settings/backup') }]}
+        />
+      ) : null}
+
+      {card === 'ramadanAsk' && ramQuestion ? (
+        <TodayCard
+          picture="moon"
+          hot
+          title={t(ramQuestion.kind === 'start' ? 'ramadan.askStart' : 'ramadan.askEnd')}
+          acts={[
+            { label: t('ramadan.seen'), onPress: () => answerRamadan(true) },
+            { label: t('ramadan.notSeen'), onPress: () => answerRamadan(false) },
+          ]}
+        />
+      ) : null}
+
+      {card === 'iftar' ? <TodayCard picture="lantern" hot title={t('ramadan.iftarTitle')} sub={t('ramadan.iftarDua')} /> : null}
+
+      {card === 'eid' ? (
+        <TodayCard
+          picture="moon"
+          hot
+          title={t('ramadan.eidTitle')}
+          sub={t('ramadan.eidSub', { n: localizeDigits(fasts.filter((d) => d >= dayKeyBack(dayKey, 31)).length, digits) })}
+        />
+      ) : null}
+
+      {card === 'fastQada' ? (
+        <TodayCard
+          picture="lantern"
+          title={t('ramadan.qadaTitle', { n: localizeDigits(fastsLeft, digits) })}
+          sub={t('ramadan.qadaSub')}
+          one={{
+            label: t('ramadan.qadaDone'),
+            onPress: () => {
+              setFastsMadeUp(madeUp + 1);
+              setMadeUp(madeUp + 1);
+            },
+          }}
+        />
+      ) : null}
+
+      {card === 'fast' ? (
+        <TodayCard
+          picture="lantern"
+          hot
+          title={t('ramadan.fastTitle')}
+          sub={t('ramadan.fastSub')}
+          one={{
+            label: t('ramadan.fasted'),
+            onPress: () => {
+              setFast(dayKey, true);
+              setFasts(getFasts());
+            },
+          }}
+        />
+      ) : null}
+
+      {card === 'weekly' && week ? (
+        // D-Weekly (priority 2, D90): one card on Friday after Dhuhr; ✕ skips this week.
+        <TodayCard
+          picture="leaf"
+          title={weeklyLine(t, week.numbers, week.lighter, language, digits)}
+          sub={seasonDue ? t('season.card') : undefined}
+          onClose={() => closeWeek([], null)}
+          closeLabel={t('weekly.skipWeek')}
+          acts={[{ label: t('weekly.button'), onPress: () => setWeeklyOpen(true) }]}
+        />
+      ) : null}
+      {thanks && !card ? <TodayCard picture="leaf" title={t('weekly.thanks')} /> : null}
+      {card === 'invite' && invitation ? (
+        // D2 context card (priority 2): the growth loop.
+        <TodayCard
+          picture="sprout"
+          hot
+          title={invitation.kind === 'fard' ? t('invite.card', { prayer: name(invitation.prayer) }) : t('invite.sunnahCard', { name: t(`sunnah.name.${invitation.key}`) })}
+          onPress={() => setInviteOpen(true)}
+        />
+      ) : null}
+      {card === 'season' ? <TodayCard picture="season" title={t('season.card')} onPress={() => router.push('/season')} /> : null}
+    </>
+  );
+  const headerParts = (
+    <>
+      <DayPill date={headerDate} hijri={day?.hijri} t={t} digits={digits} onPress={openCalendar} />
+      {excusedShown ? (
+        <View style={styles.excused}>
+          {paused ? <RoseGlow size={120} active={inFront} /> : null}
+          <GlassIconButton label={t('excused.title')} onPress={() => setExcusedOpen(true)} style={paused ? styles.excusedOn : null}>
+            <ExcusedIcon color={paused ? lc(EXCUSED_ROSE) : lc('#DCE3DE')} />
+            {paused ? <View style={styles.excusedDot} /> : null}
+          </GlassIconButton>
+        </View>
+      ) : null}
+      <GlassIconButton label={t('common.settings')} onPress={() => router.push('/settings')}>
+        <GearIcon color={lc('#DCE3DE')} />
+      </GlassIconButton>
+    </>
+  );
+
   return (
     <ScreenBackground narrow={false}>
       <ScrollView showsVerticalScrollIndicator={false} overScrollMode="never" bounces={false} contentContainerStyle={{ height: contentH }}>
@@ -438,8 +605,8 @@ export default function TodayScreen() {
           pointerEvents="box-none"
           style={{
             position: 'absolute',
-            top: insets.top,
-            left: (width - frameW) / 2,
+            top: side ? insets.top - SCENE_TOP * scale : insets.top,
+            start: side ? edge / 2 + (beside - frameW) / 2 : (width - frameW) / 2,
             width: frameW,
             height: designH,
             transform: [{ scale }],
@@ -485,177 +652,33 @@ export default function TodayScreen() {
           </View>
 
           {/* The text under the ring, then the one context card: stacked, so a two-line week line never hides under it. */}
-          <View style={[styles.below, { top: BELOW_TOP }]} pointerEvents="box-none" onLayout={(e) => setBelowH(Math.ceil(e.nativeEvent.layout.height))}>
-            <View style={styles.status}>
-              {status === 'loading' ? <AppText style={styles.statusText}>{t('today.loading')}</AppText> : null}
-              {status === 'offline' ? (
-                <View style={styles.offline}>
-                  <AppText style={styles.offlineText}>{t('today.offline')}</AppText>
-                  <Pressable accessibilityRole="button" onPress={() => void refresh()} style={styles.retry}>
-                    <AppText style={styles.retryText}>{t('today.retry')}</AppText>
-                  </Pressable>
-                </View>
-              ) : null}
-              {status === 'ready' && stale ? <AppText style={styles.staleText}>{t('today.stale')}</AppText> : null}
-              {status === 'ready' && paused ? <AppText style={styles.weekLine}>{t('today.paused')}</AppText> : null}
-              {status === 'ready' && !paused && awake.length ? (
-                <View style={styles.target}>
-                  <View style={styles.plate}>
-                    <CheckText style={styles.targetLine} color={colors.text} size={15}>
-                      {leftLine}
-                    </CheckText>
-                  </View>
-                  {ram.phase === 'ramadan' && ram.lastTen && isOddNight(nightNo) ? (
-                    <AppText style={styles.weekLine}>{t('ramadan.qadr', { n: localizeDigits(nightNo, digits) })}</AppText>
-                  ) : null}
-                </View>
-              ) : null}
+          {side ? null : (
+            <View style={[styles.below, { top: BELOW_TOP }]} pointerEvents="box-none" onLayout={(e) => setBelowH(Math.ceil(e.nativeEvent.layout.height))}>
+              {statusAndCards}
             </View>
-
-            <TravelCard />
-            {status === 'ready' ? <StoryCard onMakeUp={makeUpForStory} /> : null}
-
-            {card === 'qada' && nextQada ? (
-              // D145: ONE card that exists only while a prayer is waiting for make-up; it opens the make-up sheet.
-              <View style={styles.qadaCard}>
-                <View style={styles.qadaTextCol}>
-                  <AppText style={styles.qadaTitle}>{t('today.qadaRecord')}</AppText>
-                  <AppText style={styles.qadaSub}>{qadaCardSub()}</AppText>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('today.qadaRecord')}
-                  onPress={() => setMakeUp({ hot: nextQada.id, gate: false })}
-                  style={styles.qadaBtnWrap}
-                >
-                  <LinearGradient colors={[colors.goldLight, colors.goldDeep]} style={styles.qadaBtn}>
-                    <AppText style={styles.qadaBtnText}>{t('today.qadaRecordBtn')}</AppText>
-                  </LinearGradient>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {card === 'ramadanAsk' && ramQuestion ? (
-              <RamadanCard
-                title={t(ramQuestion.kind === 'start' ? 'ramadan.askStart' : 'ramadan.askEnd')}
-                actions={[
-                  { label: t('ramadan.seen'), primary: true, onPress: () => answerRamadan(true) },
-                  { label: t('ramadan.notSeen'), onPress: () => answerRamadan(false) },
-                ]}
-              />
-            ) : null}
-
-            {card === 'iftar' ? <RamadanCard title={t('ramadan.iftarTitle')} sub={t('ramadan.iftarDua')} actions={[]} /> : null}
-
-            {card === 'eid' ? (
-              <RamadanCard
-                title={t('ramadan.eidTitle')}
-                sub={t('ramadan.eidSub', { n: localizeDigits(fasts.filter((d) => d >= dayKeyBack(dayKey, 31)).length, digits) })}
-                actions={[]}
-              />
-            ) : null}
-
-            {card === 'fastQada' ? (
-              <RamadanCard
-                title={t('ramadan.qadaTitle', { n: localizeDigits(fastsLeft, digits) })}
-                sub={t('ramadan.qadaSub')}
-                actions={[
-                  {
-                    label: t('ramadan.qadaDone'),
-                    primary: true,
-                    onPress: () => {
-                      setFastsMadeUp(madeUp + 1);
-                      setMadeUp(madeUp + 1);
-                    },
-                  },
-                ]}
-              />
-            ) : null}
-
-            {card === 'fast' ? (
-              <RamadanCard
-                title={t('ramadan.fastTitle')}
-                sub={t('ramadan.fastSub')}
-                actions={[
-                  {
-                    label: t('ramadan.fasted'),
-                    primary: true,
-                    onPress: () => {
-                      setFast(dayKey, true);
-                      setFasts(getFasts());
-                    },
-                  },
-                ]}
-              />
-            ) : null}
-
-            {card === 'weekly' && week ? (
-              // D-Weekly (priority 2, D90): one card on Friday after Dhuhr; ✕ skips this week.
-              <View style={styles.weeklyCard}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('weekly.skipWeek')}
-                  hitSlop={10}
-                  onPress={() => closeWeek([], null)}
-                  style={styles.weeklyX}
-                >
-                  <AppText style={styles.weeklyXText}>✕</AppText>
-                </Pressable>
-                {seasonDue ? <AppText style={styles.weeklySeason}>{t('season.card')}</AppText> : null}
-                <AppText style={styles.cardText}>{weeklyLine(t, week.numbers, week.lighter, language, digits)}</AppText>
-                <Pressable accessibilityRole="button" onPress={() => setWeeklyOpen(true)} style={[styles.qadaBtnWrap, styles.weeklyBtnWrap]}>
-                  <LinearGradient colors={[colors.goldLight, colors.goldDeep]} style={[styles.qadaBtn, styles.weeklyBtn]}>
-                    <AppText numberOfLines={1} style={styles.qadaBtnText}>
-                      {t('weekly.button')}
-                    </AppText>
-                  </LinearGradient>
-                </Pressable>
-              </View>
-            ) : null}
-            {thanks && !card ? (
-              <View style={styles.weeklyCard}>
-                <AppText style={styles.cardText}>{t('weekly.thanks')}</AppText>
-              </View>
-            ) : null}
-            {card === 'invite' && invitation ? (
-              // D2 context card (priority 2): the growth loop.
-              <Pressable accessibilityRole="button" onPress={() => setInviteOpen(true)} style={styles.inviteCard}>
-                <AppText style={styles.cardText}>
-                  {invitation.kind === 'fard'
-                    ? t('invite.card', { prayer: name(invitation.prayer) })
-                    : t('invite.sunnahCard', {
-                        name: t(`sunnah.name.${invitation.key}`),
-                      })}
-                </AppText>
-              </Pressable>
-            ) : null}
-            {card === 'season' ? (
-              <Pressable accessibilityRole="button" onPress={() => router.push('/season')} style={styles.seasonCard}>
-                <AppText style={styles.cardText}>{t('season.card')}</AppText>
-              </Pressable>
-            ) : null}
-          </View>
+          )}
         </View>
       </ScrollView>
 
       {ram.phase === 'ramadan' ? <RamadanSky width={width} top={insets.top - 6} /> : null}
-      <View style={[styles.header, { paddingTop: insets.top + 18 }]} pointerEvents="box-none">
-        <DayPill date={headerDate} hijri={day?.hijri} t={t} digits={digits} onPress={openCalendar} />
-        {excusedShown ? (
-          <View style={styles.excused}>
-            {paused ? <RoseGlow size={120} active={inFront} /> : null}
-            <GlassIconButton label={t('excused.title')} onPress={() => setExcusedOpen(true)} style={paused ? styles.excusedOn : null}>
-              <ExcusedIcon color={paused ? lc(EXCUSED_ROSE) : lc('#DCE3DE')} />
-              {paused ? <View style={styles.excusedDot} /> : null}
-            </GlassIconButton>
+      {side ? (
+        // The column beside the scene: date, chips, goal line, the cards (they scroll on their own); the tab bar is under it.
+        <View style={[styles.column, { width: column, end: edge, top: insets.top + 8, bottom: insets.bottom + TAB_BAR_HEIGHT + 14 }]}>
+          <View style={styles.columnHeader}>
+            {headerParts}
           </View>
-        ) : null}
-        <GlassIconButton label={t('common.settings')} onPress={() => router.push('/settings')}>
-          <GearIcon color={lc('#DCE3DE')} />
-        </GlassIconButton>
-      </View>
+          <TodayChips inline />
+          <ScrollView showsVerticalScrollIndicator={false} overScrollMode="never" contentContainerStyle={styles.columnCards}>
+            {statusAndCards}
+          </ScrollView>
+        </View>
+      ) : (
+        <View style={[styles.header, { paddingTop: insets.top + 18 }]} pointerEvents="box-none">
+          {headerParts}
+        </View>
+      )}
       {excusedShown ? <ExcusedSheet visible={excusedOpen} onClose={() => setExcusedOpen(false)} /> : null}
-      <TodayChips top={insets.top + 18 + 52} />
+      {side ? null : <TodayChips top={insets.top + 18 + 52} />}
       {week ? (
         <WeeklySheet
           visible={weeklyOpen}
@@ -714,60 +737,6 @@ export default function TodayScreen() {
 const styles = makeStyles(() =>
   StyleSheet.create({
     seasonLight: { position: 'absolute', top: 0, left: 0, right: 0 },
-    inviteCard: {
-      minHeight: 60,
-      paddingVertical: 10,
-      paddingHorizontal: 14,
-      borderRadius: 20,
-      backgroundColor: 'rgba(31,41,32,0.95)',
-      borderWidth: 1,
-      borderColor: 'rgba(240,207,133,0.5)',
-      justifyContent: 'center',
-    },
-    seasonCard: {
-      minHeight: 60,
-      paddingVertical: 10,
-      paddingHorizontal: 14,
-      borderRadius: 20,
-      backgroundColor: 'rgba(18,34,28,0.94)',
-      borderWidth: 1,
-      borderColor: 'rgba(169,181,174,0.3)',
-      justifyContent: 'center',
-    },
-    weeklyCard: {
-      minHeight: 60,
-      paddingVertical: 12,
-      paddingHorizontal: 18,
-      borderRadius: 20,
-      backgroundColor: 'rgba(31,41,32,0.95)',
-      borderWidth: 1,
-      borderColor: 'rgba(240,207,133,0.5)',
-      gap: 8,
-      alignItems: 'center',
-    },
-    weeklyX: {
-      position: 'absolute',
-      top: 2,
-      start: 6,
-      width: 44,
-      height: 44,
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 2,
-    },
-    weeklyXText: { fontSize: 14, color: colors.textSubtle },
-    weeklySeason: {
-      fontSize: 13,
-      lineHeight: 20,
-      color: colors.gold,
-      textAlign: 'center',
-    },
-    cardText: {
-      fontSize: 15,
-      lineHeight: 24,
-      color: colors.text,
-      textAlign: 'center',
-    },
     ring: { position: 'absolute', width: RING_WIDTH, height: RING_HEIGHT },
     header: {
       position: 'absolute',
@@ -784,6 +753,9 @@ const styles = makeStyles(() =>
     excusedOn: { borderColor: 'rgba(244,182,168,0.75)', backgroundColor: 'rgba(70,40,38,0.75)' },
     excusedDot: { position: 'absolute', top: 3, end: 3, width: 9, height: 9, borderRadius: 4.5, backgroundColor: EXCUSED_ROSE },
     below: { position: 'absolute', start: 22, end: 22, gap: 10 },
+    column: { position: 'absolute', gap: 8 },
+    columnHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    columnCards: { gap: 10 },
     status: { minHeight: 50, alignItems: 'center' },
     statusText: { ...type.small, color: colors.textMuted },
     staleText: { ...type.caption, color: colors.textFaint },
@@ -837,38 +809,6 @@ const styles = makeStyles(() =>
       paddingHorizontal: 14,
       borderRadius: 11,
       backgroundColor: 'rgba(10,20,16,0.78)',
-    },
-    qadaCard: {
-      minHeight: 60,
-      paddingVertical: 8,
-      paddingHorizontal: 14,
-      borderRadius: 20,
-      backgroundColor: 'rgba(30,30,20,0.94)',
-      borderWidth: 1,
-      borderColor: 'rgba(199,168,106,0.38)',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-    },
-    qadaTextCol: { flex: 1 },
-    qadaTitle: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 24, color: colors.qadaText },
-    qadaSub: { fontSize: 13, lineHeight: 20, color: colors.textMuted },
-    qadaBtnWrap: { borderRadius: 22 },
-    qadaBtn: {
-      minWidth: 76,
-      height: 44,
-      paddingHorizontal: 14,
-      borderRadius: 22,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    weeklyBtnWrap: { alignSelf: 'stretch' },
-    weeklyBtn: { paddingHorizontal: 24 },
-    qadaBtnText: {
-      fontFamily: fonts.bold,
-      fontSize: 15,
-      lineHeight: 22,
-      color: '#1A1F18',
     },
   }),
 );

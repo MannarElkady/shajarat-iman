@@ -57,7 +57,7 @@ function orderOf(p: Owner) {
   return mine;
 }
 /** How far along its design curve the limb is painted when `count` of its nodes show. */
-const limbT = (p: Owner, count: number) => Math.max(0.12, (orderOf(p).slice(0, count).filter((m) => m.node.curve).length - 1) / CURVE_STEPS);
+export const limbT = (p: Owner, count: number) => Math.max(0.12, (orderOf(p).slice(0, count).filter((m) => m.node.curve).length - 1) / CURVE_STEPS);
 const curveOf = (p: Owner): Curve => (p.startsWith('s') ? STORY_LIMBS[Number(p.slice(1))] : LIMBS[p as Prayer]);
 
 function growOwner(p: Owner, curve: Curve, reveal: number, w0: number): Grown {

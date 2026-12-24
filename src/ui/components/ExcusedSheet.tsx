@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { getSetting, setSetting } from '@/db/settingsRepo';
@@ -61,7 +61,7 @@ export function ExcusedSheet({ visible, onClose }: { visible: boolean; onClose: 
 
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <ScrollView style={{ maxHeight: height * 0.78 }} contentContainerStyle={styles.scroll}>
+      <ScrollView nestedScrollEnabled style={{ maxHeight: height * 0.78 }} contentContainerStyle={styles.scroll}>
         <View style={styles.head}>
           <View style={styles.bigIcon}>
             <ExcusedIcon size={28} color={rose} strokeWidth={1.5} />
@@ -82,7 +82,7 @@ export function ExcusedSheet({ visible, onClose }: { visible: boolean; onClose: 
               <View style={styles.lineIcon}>
                 <Icon size={13} color={rose} strokeWidth={1.8} />
               </View>
-              <AppText style={styles.lineText}>{t(`excused.${key}`)}</AppText>
+              <AppText style={styles.lineText}>{t(key === 'l1' && Platform.OS === 'ios' ? 'excused.l1Ios' : `excused.${key}`)}</AppText>
             </View>
           ))}
         </View>

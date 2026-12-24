@@ -38,6 +38,14 @@ export default function BackupScreen() {
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<Ok | null>(null);
   const [done, setDone] = useState<Summary | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  const saved = () => {
+    const at = Date.now();
+    setSetting('backupLast', at);
+    setLast(at);
+    setAsking(false);
+  };
 
   const stats = (s: Summary) => [
     [s.prayers, t('backup.prayers')],
@@ -62,9 +70,8 @@ export default function BackupScreen() {
         return;
       }
       await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: t('backup.shareTitle') });
-      const at = Date.now();
-      setSetting('backupLast', at);
-      setLast(at);
+      // The phone does not say whether the file was kept or the window just closed: ask.
+      setAsking(true);
     } catch {
       setError(t('backup.saveFailed'));
     } finally {
@@ -159,6 +166,17 @@ export default function BackupScreen() {
               </Pressable>
             </View>
           ) : null}
+        </Sheet>
+
+        <Sheet visible={asking} onClose={() => setAsking(false)}>
+          <View style={styles.sheet}>
+            <AppText style={styles.sheetTitle}>{t('backup.askTitle')}</AppText>
+            <AppText style={styles.note}>{t('backup.askNote')}</AppText>
+            <GoldButton label={t('backup.askYes')} onPress={saved} />
+            <Pressable accessibilityRole="button" onPress={() => setAsking(false)} style={styles.outline}>
+              <AppText style={styles.outlineText}>{t('backup.askNo')}</AppText>
+            </Pressable>
+          </View>
         </Sheet>
 
         {done ? (

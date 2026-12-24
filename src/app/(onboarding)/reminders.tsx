@@ -2,14 +2,16 @@ import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+import { PrayerAlarm } from '../../../modules/prayer-alarm';
 import { PrayerOverlay } from '../../../modules/prayer-overlay';
 import { SETUP_STEPS, stepIndex } from '@/features/onboarding/steps';
 import { localizeDigits } from '@/lib/digits';
 import { useAppStore } from '@/state/appStore';
+import { useSoundStore } from '@/state/soundStore';
 import { usePrayerStore } from '@/state/prayerStore';
 import { AppText } from '@/ui/components/AppText';
 import { GoldButton, TextButton } from '@/ui/components/Buttons';
@@ -49,17 +51,22 @@ export default function RemindersScreen() {
   const insets = useSafeAreaInsets();
   const { digits, finishOnboarding } = useAppStore();
   const [perm, setPerm] = useState<Perm>('unknown');
-  const [exact, setExact] = useState(false);
+  // iPhone has no exact-alarm or over-other-apps permission: only the notification one is asked.
+  const [exact, setExact] = useState(Platform.OS === 'ios');
   const [overlay, setOverlay] = useState(PrayerOverlay.canDrawOverlays());
+  // iPhone, iOS 26.1+: the alarm that rings the whole adhan.
+  const alarmAsked = PrayerAlarm.supported();
+  const [alarm, setAlarm] = useState(PrayerAlarm.allowed());
 
   useEffect(() => {
     void Notifications.getPermissionsAsync().then((p) => setPerm(p.granted ? 'granted' : 'unknown'));
-    void Notifications.getExactAlarmPermissionsAsync().then((p) => setExact(p.granted));
+    const android = Platform.OS === 'android';
+    if (android) void Notifications.getExactAlarmPermissionsAsync().then((p) => setExact(p.granted));
     // Coming back from the system settings: re-check both special permissions.
     const sub = AppState.addEventListener('change', (s) => {
       if (s !== 'active') return;
       setOverlay(PrayerOverlay.canDrawOverlays());
-      void Notifications.getExactAlarmPermissionsAsync().then((p) => setExact(p.granted));
+      if (android) void Notifications.getExactAlarmPermissionsAsync().then((p) => setExact(p.granted));
       void usePrayerStore.getState().refresh();
     });
     return () => sub.remove();
@@ -82,6 +89,12 @@ export default function RemindersScreen() {
     }
   };
 
+  const enableAlarm = async () => {
+    if (!(await PrayerAlarm.requestPermission())) return;
+    setAlarm(true);
+    useSoundStore.getState().setOnSilent(true);
+  };
+
   const finish = () => {
     finishOnboarding();
     router.replace('/');
@@ -91,7 +104,8 @@ export default function RemindersScreen() {
   const n = stepIndex('reminders') + 1;
   const granted = perm === 'granted';
   const overlayOk = overlay || !PrayerOverlay.available;
-  const allSet = granted && exact && overlayOk;
+  const alarmOk = alarm || !alarmAsked;
+  const allSet = granted && exact && overlayOk && alarmOk;
 
   // The next missing permission, in order; denied notifications do not block the rest.
   const next: { label: string; onPress: () => void } =
@@ -104,7 +118,9 @@ export default function RemindersScreen() {
               label: t('onb.nextOverlay'),
               onPress: () => PrayerOverlay.openOverlaySettings(),
             }
-          : { label: t('onb.done'), onPress: finish };
+          : !alarmOk
+            ? { label: t('onb.nextAlarm'), onPress: enableAlarm }
+            : { label: t('onb.done'), onPress: finish };
 
   return (
     <ScreenBackground stars={false}>
@@ -134,15 +150,28 @@ export default function RemindersScreen() {
             enabledLabel={t('onb.enabled')}
           />
           {perm === 'denied' ? <AppText style={styles.denied}>{t('onb.notifDenied')}</AppText> : null}
-          <Row
-            icon={<Clock />}
-            title={t('onb.exactTitle')}
-            hint={t('onb.exactShort')}
-            on={exact}
-            onPress={exact ? undefined : enableExact}
-            enableLabel={t('onb.enable')}
-            enabledLabel={t('onb.enabled')}
-          />
+          {Platform.OS === 'android' ? (
+            <Row
+              icon={<Clock />}
+              title={t('onb.exactTitle')}
+              hint={t('onb.exactShort')}
+              on={exact}
+              onPress={exact ? undefined : enableExact}
+              enableLabel={t('onb.enable')}
+              enabledLabel={t('onb.enabled')}
+            />
+          ) : null}
+          {alarmAsked ? (
+            <Row
+              icon={<Clock />}
+              title={t('onb.alarmTitle')}
+              hint={t('onb.alarmShort')}
+              on={alarm}
+              onPress={alarm ? undefined : enableAlarm}
+              enableLabel={t('onb.enable')}
+              enabledLabel={t('onb.enabled')}
+            />
+          ) : null}
           {PrayerOverlay.available ? (
             <Row
               icon={<Card />}

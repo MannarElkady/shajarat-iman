@@ -9,8 +9,9 @@ import { DEFAULT_WEEKEND } from '@/features/quran/weekend';
 import { revealPart, setAyahRead } from '@/features/story/storyRepo';
 import { getUnit, partAyat } from '@/features/story/units';
 import { useAppStore } from '@/state/appStore';
-import { ayahRead, ayahSeen, ladderState, milestone, prayerLog, qadaTask, reflection, unitProgress } from '@/db/schema';
+import { ayahRead, ayahSeen, growthSeen, ladderState, milestone, prayerLog, qadaTask, reflection, unitProgress } from '@/db/schema';
 import { setSetting } from '@/db/settingsRepo';
+import { recordAzkarDone } from '@/features/azkar/azkarRepo';
 import { saveAwake } from '@/features/habit/planRepo';
 import { PRAYERS, type Prayer } from '@/features/prayer/types';
 import { addDays, localDayKey } from '@/lib/dates';
@@ -31,6 +32,8 @@ import { saveRamadanYears, setFast } from '@/features/ramadan/ramadanRepo';
  * today=maghrib,isha records those prayers as prayed today.
  * Free reading: readJuz=1,30 marks those juz as read (yesterday), petalDays=3 adds 12 mushaf ayat on each of the last 3 days.
  * Tree: with days, missed=asr:3 leaves the past 3 days of asr unmade; revived=dhuhr:2 makes them up.
+ * azkar=morning,evening finishes those lists today, azkar=0 clears them all · sunnah=sunnah_duha,sunnah_qiyam records them today ·
+ * forget=1: the tree forgets what it has shown (tools/anim-shots.mjs uses these).
  */
 export default function DevSeed() {
   const p = useLocalSearchParams<{
@@ -52,8 +55,11 @@ export default function DevSeed() {
     revived?: string;
     ramadan?: string;
     fasts?: string;
+    azkar?: string;
+    sunnah?: string;
+    forget?: string;
   }>();
-  const { reading, reset, onboarded, awake, days, prayers, clearQada, journey, reveal, weekend, today, missed, revived, readJuz, petalDays, ramadan, fasts, trackHours } = p;
+  const { reading, reset, onboarded, awake, days, prayers, clearQada, journey, reveal, weekend, today, missed, revived, readJuz, petalDays, ramadan, fasts, trackHours, azkar, sunnah, forget } = p;
   useEffect(() => {
     if (!__DEV__) return;
     // onboarded=1 skips the onboarding screens (a city must already be chosen).
@@ -189,7 +195,16 @@ export default function DevSeed() {
         Date.now() - i * dayMs,
       );
     }
+    if (azkar === '0') setSetting('azkarDone', []);
+    else for (const time of azkar ? azkar.split(',') : []) recordAzkarDone(localDayKey(new Date()), time as 'morning' | 'evening');
+    for (const key of sunnah ? sunnah.split(',') : []) {
+      db.insert(prayerLog)
+        .values({ date: localDayKey(new Date()), prayer: key, status: 'prayed', source: 'app', loggedAt: Date.now() })
+        .onConflictDoNothing()
+        .run();
+    }
+    if (forget === '1') db.delete(growthSeen).run();
     void usePrayerStore.getState().refresh();
-  }, [reading, reset, onboarded, awake, days, prayers, clearQada, journey, reveal, weekend, today, missed, revived, readJuz, petalDays, ramadan, fasts, trackHours]);
+  }, [reading, reset, onboarded, awake, days, prayers, clearQada, journey, reveal, weekend, today, missed, revived, readJuz, petalDays, ramadan, fasts, trackHours, azkar, sunnah, forget]);
   return <Redirect href="/" />;
 }

@@ -35,7 +35,7 @@ export const DaySheet = memo(function DaySheet({ info, today, reminded, onToggle
   return (
     <Sheet visible={!!info} onClose={onClose}>
       {info ? (
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.sheet} showsVerticalScrollIndicator={false}>
+        <ScrollView nestedScrollEnabled style={styles.scroll} contentContainerStyle={styles.sheet} showsVerticalScrollIndicator={false}>
           <AppText accessibilityRole="header" style={styles.title}>
             {name}
           </AppText>

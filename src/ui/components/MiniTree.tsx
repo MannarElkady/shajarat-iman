@@ -4,7 +4,7 @@
  * «موسم جديد» screens instead of the old flat drawing. Nothing is drawn again: it reads the files Today made.
  * Before Today has baked anything (a fresh install opened elsewhere), the app's emblem stands in.
  */
-import { Canvas, Group, Image, Mask, RadialGradient, Rect, Skia, vec, type SkImage } from '@shopify/react-native-skia';
+import { Canvas, Group, Image, Mask, RadialGradient, Rect, Skia, vec, type SkImage } from 'react-native-skia';
 import { File } from 'expo-file-system';
 import { memo, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -21,7 +21,7 @@ const ROWS = 450;
 async function decode(uri: string): Promise<SkImage | null> {
   try {
     const bytes = await new File(uri).bytes();
-    return Skia.Image.MakeImageFromEncoded(Skia.Data.fromBytes(bytes));
+    return Skia.Image.MakeFromEncoded(Skia.Data.fromBytes(bytes));
   } catch {
     return null;
   }
