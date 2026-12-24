@@ -43,9 +43,23 @@ export type WidgetData = {
     next: string;
     /** «بقيت ٣ صلوات» for 0 … 5 prayers left today. */
     left: string[];
+    /** «بعد ١٨ دقيقة» and «بعد أكثر من ساعتين», each as one, two, few, many; %N% is the number. */
+    until: { min: string[]; over: string[] };
   };
   days: WidgetDay[];
 };
+
+/**
+ * The lock screen's countdown in words: minutes in the last hour, before that «more than N hours».
+ * The Android widgets say it the same way (`untilText` in Widgets.kt).
+ */
+export function untilText(data: Pick<WidgetData, 'labels' | 'digits'>, msLeft: number): string {
+  const mins = Math.max(1, Math.ceil(msLeft / 60_000));
+  const [n, forms] = mins <= 60 ? [mins, data.labels.until.min] : [Math.floor((mins - 1) / 60), data.labels.until.over];
+  const form = n === 1 ? 0 : n === 2 ? 1 : n % 100 >= 3 && n % 100 <= 10 ? 2 : 3;
+  const shown = data.digits.length === 10 ? `${n}`.replace(/[0-9]/g, (c) => data.digits[Number(c)]) : `${n}`;
+  return (forms[form] ?? '').replace('%N%', shown);
+}
 
 type Input = {
   days: DayTimes[];

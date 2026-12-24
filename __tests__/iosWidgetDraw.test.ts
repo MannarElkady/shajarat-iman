@@ -32,7 +32,7 @@ const at = new Date('2026-12-23T13:00:00').getTime();
 const data: WidgetData = {
   rtl: true,
   digits: '0123456789',
-  labels: { after: 'after', open: 'open', stale: 'stale', target: '%DONE%/%TOTAL%', next: 'next', left: ['0', '1', '2', '3', '4', '5'] },
+  labels: { after: 'after', open: 'open', stale: 'stale', target: '%DONE%/%TOTAL%', next: 'next', left: ['0', '1', '2', '3', '4', '5'], until: { min: ['m1', 'm2', 'm%N%', 'M%N%'], over: ['h1', 'h2', 'h%N%', 'H%N%'] } },
   days: [
     {
       date: '2026-12-23',

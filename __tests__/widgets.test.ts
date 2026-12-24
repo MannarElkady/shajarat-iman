@@ -4,10 +4,10 @@ import { toRecords, type DayRecord } from '@/features/habit/ladder';
 import { parseCalendar } from '@/features/prayer/aladhan';
 import { anchorInstant } from '@/features/habit/anchors';
 import { findDay } from '@/features/prayer/times';
-import { buildWidgetData } from '@/features/widgets/widgetData';
+import { buildWidgetData, untilText } from '@/features/widgets/widgetData';
 
 const days = parseCalendar(cairo12 as never);
-const labels = { after: 'بعد', open: 'افتح التطبيق', stale: 'حدّث', next: 'الصلاة القادمة', left: ['', '', '', '', '', ''], target: 'هدف اليوم {{done}} من {{total}}' };
+const labels = { after: 'بعد', open: 'افتح التطبيق', stale: 'حدّث', next: 'الصلاة القادمة', left: ['', '', '', '', '', ''], until: { min: ['m1', 'm2', 'm%N%', 'M%N%'], over: ['h1', 'h2', 'h%N%', 'H%N%'] }, target: 'هدف اليوم {{done}} من {{total}}' };
 const build = (today: string, recs: DayRecord[] = [], jumuahTime: string | null = null, paused = false) =>
   buildWidgetData({
     days,
@@ -67,4 +67,17 @@ describe('widget data (D98)', () => {
   it('paused days are not tracked', () => {
     expect(build('2026-12-01', [], null, true).days[0].prayers.every((p) => !p.tracked)).toBe(true);
   });
+});
+
+it('words the lock screen countdown: minutes in the last hour, before that more than N hours', () => {
+  const data = { labels, digits: '0123456789' };
+  const min = 60_000;
+  expect(untilText(data, 1)).toBe('m1');
+  expect(untilText(data, 2 * min)).toBe('m2');
+  expect(untilText(data, 17 * min + 1)).toBe('M18');
+  expect(untilText(data, 60 * min)).toBe('M60');
+  expect(untilText(data, 61 * min)).toBe('h1');
+  expect(untilText(data, 121 * min)).toBe('h2');
+  expect(untilText(data, 200 * min)).toBe('h3');
+  expect(untilText({ labels, digits: '٠١٢٣٤٥٦٧٨٩' }, 5 * min)).toBe('m٥');
 });

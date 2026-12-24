@@ -7,6 +7,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { backupDue } from '@/features/backup/reminder';
 import { pickContextCard } from '@/features/habit/contextCard';
+import { firstMissed } from '@/features/habit/makeup';
 import { getSetting, setSetting } from '@/db/settingsRepo';
 import { TodayCard } from '@/ui/components/TodayCard';
 import { TAB_BAR_HEIGHT, useTodaySides } from '@/ui/components/todayLayout';
@@ -473,7 +474,7 @@ export default function TodayScreen() {
           picture="makeUp"
           title={t('today.qadaRecord')}
           sub={qadaCardSub()}
-          one={{ label: t('today.qadaRecordBtn'), a11y: t('today.qadaRecord'), onPress: () => setMakeUp({ hot: nextQada.id, gate: false }) }}
+          one={{ label: t('today.qadaRecordBtn'), a11y: t('today.qadaRecord'), onPress: () => setMakeUp({ hot: firstMissed(qada)!.id, gate: false }) }}
         />
       ) : null}
 

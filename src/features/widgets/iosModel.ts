@@ -9,6 +9,7 @@
 import { localDayKey } from '@/lib/dates';
 
 import type { WidgetData, WidgetDay, WidgetPrayer } from './widgetData';
+import { untilText } from './widgetData';
 
 export const IOS_WIDGETS = ['Lantern', 'DayTree', 'MyTree', 'Arches', 'Branch', 'Sky'] as const;
 export type IosWidgetName = (typeof IOS_WIDGETS)[number];
@@ -23,7 +24,9 @@ export type Art =
   | { kind: 'branch'; width: number; states: Leaf[]; rtl: boolean }
   | { kind: 'sky'; phase: string; progress: number; states: Leaf[]; rtl: boolean }
   | { kind: 'arch'; index: number; look: 'on' | 'cur' | 'dim' }
-  | { kind: 'night' };
+  | { kind: 'night' }
+  /** The lock screen's one-colour tree: a full leaf for each prayer prayed today. */
+  | { kind: 'mono'; filled: number };
 
 /** [dark, light] */
 export type Tone = [string, string];
@@ -177,22 +180,24 @@ function five(u: Kit, t: Today, now: number, ink: Tone, soft: Tone, gold: Tone, 
   );
 }
 
-/** Under the clock: the emblem, «الصلاة القادمة», the name and time, the countdown and what is left. */
-function lockNode(data: WidgetData, u: Kit, at: number): Node {
+/** Under the clock, one line: the next prayer, its time and how long until it. */
+function lockLine(data: WidgetData, u: Kit, at: number): Node {
   const a = around(prayersOf(data), at)!;
-  const t = todayOf(data, at);
   return u.row(
     [
-      { t: 'img', art: { kind: 'emblem', width: 52, states: leaves(t?.states ?? null), magic: false }, w: 52, h: 60 },
-      u.col([
-        u.words(data.labels.next, 10, WHITE),
-        u.words(join(a.next.name, a.next.time), 15, WHITE, 'bold'),
-        u.row([u.words(data.labels.after, 10, WHITE), u.timer(a.next.atMs, 12, WHITE)], { gap: 4 }),
-      ]),
+      { t: 'sym', name: 'clock', size: 22, color: WHITE },
+      u.col([u.words(join(a.next.name, a.next.time), 17, WHITE, 'bold'), u.words(untilText(data, a.next.atMs - at), 13, WHITE)]),
       u.space(),
     ],
     { gap: 8, fillW: true },
   );
+}
+
+/** Under the clock, beside the line: the tree in one colour. */
+function lockTree(data: WidgetData, u: Kit, at: number): Node {
+  const t = todayOf(data, at);
+  const filled = leaves(t?.states ?? null).filter((s) => s === 'on').length;
+  return u.stack([{ t: 'img', art: { kind: 'mono', filled }, w: 56, h: 56, label: leftLine(data, t) }], { fillW: true, fillH: true });
 }
 
 // ---------- the six ----------
@@ -223,7 +228,7 @@ function build(name: IosWidgetName, data: WidgetData, at: number, all: P[]): Ent
       { gap: 8, fillW: true },
     );
     const sys = u.col(t ? [top, u.space(), five(u, t, at, INK, FAINT, GOLD)] : [top], { pad: [10, 12, 10, 12], fillW: true, fillH: true });
-    return { atMs: at, bg: night, sys, lock: lockNode(data, u, at) };
+    return { atMs: at, bg: night, sys, lock: lockLine(data, u, at) };
   }
 
   if (name === 'MyTree') {
@@ -236,7 +241,7 @@ function build(name: IosWidgetName, data: WidgetData, at: number, all: P[]): Ent
       ],
       { align: 'center', pad: [9, 12, 8, 12], fillW: true, fillH: true },
     );
-    return { atMs: at, bg: night, sys: u.stack([emblem(70, true), words], { fillW: true, fillH: true }), lock: lockNode(data, u, at) };
+    return { atMs: at, bg: night, sys: u.stack([emblem(70, true), words], { fillW: true, fillH: true }), lock: lockTree(data, u, at) };
   }
 
   if (name === 'DayTree') {
@@ -328,6 +333,16 @@ export function iosTimeline(name: IosWidgetName, data: WidgetData, now: number):
   if (name === 'Sky' && times.length) {
     for (let at = now + SUN_STEP; at < now + 86_400_000; at += SUN_STEP) times.push(at);
     times = [...new Set(times)].sort((x, y) => x - y).filter((t) => t <= all[all.length - 1].atMs);
+  }
+  // The lock screen line says the minutes: a step for each in the last hour of the coming day's prayers,
+  // and one at each whole hour before it.
+  if (name === 'Lantern' && times.length) {
+    const last = times[times.length - 1];
+    for (const p of all.filter((x) => x.atMs > now && x.atMs <= now + 86_400_000)) {
+      for (let m = 1; m <= 60; m++) times.push(p.atMs - m * 60_000);
+      for (let h = 2; h <= 12; h++) times.push(p.atMs - h * 3_600_000);
+    }
+    times = [...new Set(times)].sort((x, y) => x - y).filter((x) => x >= now && x <= last);
   }
   if (!times.length) times = [now];
   // `around` has no next prayer at the last one, so the last entry is the message by itself.

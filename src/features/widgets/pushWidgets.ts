@@ -1,3 +1,5 @@
+const PLURALS = ['one', 'two', 'few', 'many'] as const;
+
 /** Sends the widget data to the native widgets (D98). Called after every refresh of the times/records. */
 import { toRecords } from '@/features/habit/ladder';
 import { getJumuahTime } from '@/features/prayer/jumuahRepo';
@@ -44,6 +46,7 @@ export function pushWidgets(days: DayTimes[], now = Date.now()) {
         stale: t('widget.stale'),
         next: t('widget.next'),
         left: [0, 1, 2, 3, 4, 5].map((n) => t(`widget.left_${pluralForm(n, language)}`, { n: localizeDigits(n, digits) })),
+        until: { min: PLURALS.map((f) => t(`widget.inMin_${f}`)), over: PLURALS.map((f) => t(`widget.overHour_${f}`)) },
         // In Ramadan the goal label leads with the day: «رمضان ١٢ · ١ من ٤».
         target: (ram.phase === 'ramadan' ? `${t('ramadan.widgetDay', { n: localizeDigits(ram.day, digits) })} · ` : '') + t('widget.target', { done: '%DONE%', total: '%TOTAL%' }),
       },

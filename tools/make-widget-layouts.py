@@ -170,12 +170,23 @@ layout('widget_mytree_wide.xml', '«شجرتي» (2×1): the emblem, the prayer 
     + col(word('w_name', INK) + row(word('w_after', GOLD, 'android:layout_marginEnd="4dp"') + cd(12, GOLD), width='wrap_content'),
           'android:layout_weight="1" android:layout_marginStart="8dp"', width='0dp'),
     'android:paddingStart="10dp" android:paddingEnd="10dp"', vid='w_body', height='match_parent'))
-layout('widget_mytree_lock.xml', '«شجرتي» on the lock screen: the emblem, the next prayer, the countdown and what is left today.', row(
-    img('w_art', '76dp', '87dp')
-    + col(word('w_header', SOFT) + word('w_name', INK)
-          + row(word('w_after', GOLD, 'android:layout_marginEnd="4dp"') + cd(14, GOLD) + word('w_time', GOLD, 'android:layout_marginStart="6dp"'), width='wrap_content'),
-          'android:layout_weight="1" android:layout_marginStart="12dp"', width='0dp'),
-    'android:paddingStart="14dp" android:paddingEnd="14dp"', vid='w_body', height='match_parent'))
+# The lock screen: one colour on a faint panel (design page «البطاقات والوضع الأفقي»).
+w('drawable', 'widget_lock_panel.xml', f'''<shape {A} android:shape="rectangle">
+  <solid android:color="#1CFFFFFF" />
+  <corners android:radius="20dp" />
+</shape>''')
+w('drawable', 'ic_widget_clock.xml', f'''<vector {A} android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:pathData="M12,3a9,9 0,1 1,0 18a9,9 0,1 1,0 -18M12,7v5l3,2" android:strokeColor="#FFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>''')
+LOCK = 'android:background="@drawable/widget_lock_panel"'
+layout('widget_lock_line.xml', "The lock screen's one line: a clock, the next prayer and how long until it.", row(
+    '<ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_widget_clock" android:importantForAccessibility="no" />'
+    + col(word('w_name', '#FFFFFF') + word('w_time', '#FFFFFF'), 'android:layout_weight="1" android:layout_marginStart="10dp"', width='0dp'),
+    'android:paddingStart="14dp" android:paddingEnd="14dp"', vid='w_body', height='match_parent'), background=LOCK)
+layout('widget_lock_tree.xml', "The lock screen's small tree.",
+       f'''<FrameLayout {BODY} android:layout_width="match_parent" android:layout_height="match_parent">
+  <ImageView android:id="@+id/w_art" android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="center" />
+</FrameLayout>''', background=LOCK)
 
 arches = ''.join(f'''<FrameLayout android:id="@+id/a{i}" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="3dp" android:layout_marginEnd="3dp">
   {col(img(f'a{i}_mark', '30dp', '30dp', 'android:layout_marginTop="26dp"') + SPACE
@@ -212,7 +223,7 @@ INFOS = {
     'widget_mytree_info': ('widget_mytree', 'mytree', 'widget_mytree_desc', 2, 2, 110, 110, 40, 40, 'home_screen|keyguard'),
     'widget_daysky_info': ('widget_arches', 'arches', 'widget_arches_desc', 4, 2, 250, 130, 180, 60, 'home_screen'),
     'widget_day_info': ('widget_branch', 'branch', 'widget_branch_desc', 4, 2, 250, 130, 180, 60, 'home_screen'),
-    'widget_line_info': ('widget_skynow', 'skynow', 'widget_skynow_desc', 4, 1, 250, 60, 180, 60, 'home_screen'),
+    'widget_line_info': ('widget_skynow', 'skynow', 'widget_skynow_desc', 4, 1, 250, 60, 180, 60, 'home_screen|keyguard'),
 }
 for name, (lay, prev, desc, cw, ch, mw, mh, rw, rh, cat) in INFOS.items():
     w('xml', name + '.xml', f'''<appwidget-provider {A}

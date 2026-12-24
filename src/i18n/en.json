@@ -335,7 +335,6 @@
     "today": "Today",
     "yesterday": "Yesterday",
     "why": "To open tonight's story",
-    "more": "and {{n}} more",
     "verse": "“Indeed, good deeds do away with misdeeds.”",
     "verseSource": "Hud 114",
     "done": "I made it up",
@@ -917,6 +916,14 @@
     "title": "Privacy"
   },
   "widget": {
+    "inMin_one": "in 1 min",
+    "inMin_two": "in %N% min",
+    "inMin_few": "in %N% min",
+    "inMin_many": "in %N% min",
+    "overHour_one": "in over 1 hour",
+    "overHour_two": "in over %N% hours",
+    "overHour_few": "in over %N% hours",
+    "overHour_many": "in over %N% hours",
     "after": "in",
     "open": "Open the app to set your city",
     "stale": "Open the app to refresh the times",

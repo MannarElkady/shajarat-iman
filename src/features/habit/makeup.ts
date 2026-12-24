@@ -19,12 +19,6 @@ export function dayName(date: string, today: string): DayName {
   return date === yesterday ? { kind: 'yesterday' } : { kind: 'date', date };
 }
 
-/** At most 5 rows show; the rest fold into «و٣ أخرى». */
-export const VISIBLE_ROWS = 5;
-export function splitRows<T>(rows: T[]): { shown: T[]; hidden: number } {
-  return { shown: rows.slice(0, VISIBLE_ROWS), hidden: Math.max(0, rows.length - VISIBLE_ROWS) };
-}
-
 /** The first missed prayer, for the single line of the card and the strip: the oldest. */
 export const firstMissed = <T extends MissedPrayer>(list: T[]): T | null => orderMissed(list)[0] ?? null;
 

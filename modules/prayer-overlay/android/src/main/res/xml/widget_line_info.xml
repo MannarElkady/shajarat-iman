@@ -11,4 +11,4 @@
   android:initialLayout="@layout/widget_skynow"
   android:previewImage="@drawable/widget_preview_skynow"
   android:description="@string/widget_skynow_desc"
-  android:widgetCategory="home_screen" />
+  android:widgetCategory="home_screen|keyguard" />

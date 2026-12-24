@@ -12,7 +12,7 @@ const data = (rtl = true, days = ['2026-12-23', '2026-12-24']): WidgetData =>
   buildWidgetData({
     days: days.map(day), today: days[0] ?? '2026-12-23', records: new Map(), awake: ['fajr'], rtl, digits: '0123456789', jumuahTime: null,
     trackingStartMs: 0, isPaused: () => false, name: (p) => p, clock: (ms) => new Date(ms).toTimeString().slice(0, 5), header: (d) => d.date,
-    labels: { after: 'after', open: 'open', stale: 'stale', target: '%DONE%/%TOTAL%', next: 'next', left: ['0', '1', '2', '3', '4', '5'] },
+    labels: { after: 'after', open: 'open', stale: 'stale', target: '%DONE%/%TOTAL%', next: 'next', left: ['0', '1', '2', '3', '4', '5'], until: { min: ['m1', 'm2', 'm%N%', 'M%N%'], over: ['h1', 'h2', 'h%N%', 'H%N%'] } },
   });
 
 const all = (n: Node): Node[] => [n, ...('ch' in n ? n.ch.flatMap(all) : [])];

@@ -256,6 +256,36 @@ object WidgetArt {
   }
 
   /** The mark in an arch: larger once prayed or when it is the one now. */
+  /** The one-colour tree of the lock screen, drawn in 48 × 48 as on the design page. */
+  fun mono(c: Context, dp: Float, filled: Int): Bitmap {
+    val (b, cv, box) = canvas(c, dp, dp, 0f)
+    cv.scale(box.width() / 48f, box.width() / 48f)
+    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      style = Paint.Style.STROKE; strokeWidth = 1.6f; strokeCap = Paint.Cap.ROUND; color = Color.WHITE
+    }
+    val full = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    val stem = android.graphics.Path().apply {
+      moveTo(24f, 44f); lineTo(24f, 20f)
+      moveTo(24f, 34f); rCubicTo(-5f, -1f, -9f, -4f, -10f, -8f)
+      moveTo(24f, 31f); rCubicTo(5f, -1f, 9f, -4f, 10f, -8f)
+      moveTo(20f, 44f); lineTo(28f, 44f)
+    }
+    cv.drawPath(stem, line)
+    val leaf = android.graphics.Path().apply {
+      moveTo(0f, 0f); cubicTo(3f, -6f, 10f, -6f, 14f, 0f); cubicTo(10f, 6f, 3f, 6f, 0f, 0f); close()
+    }
+    listOf(Triple(14f, 26f, -150f), Triple(34f, 23f, -30f), Triple(24f, 20f, -90f), Triple(18f, 30f, -120f), Triple(30f, 27f, -60f))
+      .forEachIndexed { i, (x, y, turn) ->
+        cv.save()
+        cv.translate(x, y)
+        cv.rotate(turn)
+        if (i < filled) cv.drawPath(leaf, full)
+        cv.drawPath(leaf, line)
+        cv.restore()
+      }
+    return b
+  }
+
   fun mark(c: Context, state: String): Bitmap {
     val size = if (state == "on" || state == "now") 30f else 24f
     val (b, cv, box) = canvas(c, size, size, 0f)

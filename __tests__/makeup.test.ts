@@ -1,4 +1,4 @@
-import { dayName, firstMissed, missedBy, orderMissed, splitRows } from '@/features/habit/makeup';
+import { dayName, firstMissed, missedBy, orderMissed } from '@/features/habit/makeup';
 import type { DayTimes } from '@/features/prayer/types';
 
 const m = (id: number, date: string, prayer: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha') => ({ id, date, prayer });
@@ -16,12 +16,6 @@ describe('make-up list', () => {
     expect(dayName('2026-11-29', '2026-11-30')).toEqual({ kind: 'yesterday' });
     expect(dayName('2026-11-20', '2026-11-30')).toEqual({ kind: 'date', date: '2026-11-20' });
     expect(dayName('2026-02-28', '2026-03-01')).toEqual({ kind: 'yesterday' });
-  });
-
-  it('shows five rows and folds the rest', () => {
-    const rows = Array.from({ length: 12 }, (_, i) => i);
-    expect(splitRows(rows)).toEqual({ shown: [0, 1, 2, 3, 4], hidden: 7 });
-    expect(splitRows([1, 2])).toEqual({ shown: [1, 2], hidden: 0 });
   });
 });
 

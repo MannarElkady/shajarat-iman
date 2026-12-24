@@ -60,12 +60,14 @@ object Widgets {
     val d = data(c)
     val now = System.currentTimeMillis()
     var any = false
+    var locked = false
     for ((cls, draw) in KINDS) {
       val ids = m.getAppWidgetIds(ComponentName(c, cls))
       if (ids.isNotEmpty()) any = true
+      if (ids.any { onLockScreen(m.getAppWidgetOptions(it)) }) locked = true
       ids.forEach { id -> runCatching { m.updateAppWidget(id, draw(c, d, now, m.getAppWidgetOptions(id))) } }
     }
-    scheduleTick(c, d, now, any)
+    scheduleTick(c, d, now, any, locked)
     parsed = null
   }
 
@@ -263,7 +265,7 @@ object Widgets {
   // ---------- «الفانوس» (4×1) ----------
 
   private fun lantern(c: Context, d: JSONObject?, now: Long, o: Bundle?): RemoteViews {
-    if (onLockScreen(o)) return lock(c, d, now)
+    if (onLockScreen(o)) return lockLine(c, d, now)
     val v = base(c, R.layout.widget_lantern, d)
     val a = d?.let { around(prayers(it), now) } ?: return empty(v, d)
     val t = todayOf(c, d, now)
@@ -306,7 +308,7 @@ object Widgets {
     o?.getInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, -1) == AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
 
   private fun myTree(c: Context, d: JSONObject?, now: Long, o: Bundle?): RemoteViews {
-    if (onLockScreen(o)) return lock(c, d, now)
+    if (onLockScreen(o)) return lockTree(c, d, now)
     val (w, h) = sizeDp(o, 150f, 150f)
     val tiny = w < 110f && h < 110f
     val wide = !tiny && h < 110f
@@ -326,17 +328,32 @@ object Widgets {
     return v
   }
 
-  /** Under the clock: the emblem, «الصلاة القادمة», the name and time, the countdown and what is left. */
-  private fun lock(c: Context, d: JSONObject?, now: Long): RemoteViews {
-    val v = base(c, R.layout.widget_mytree_lock, d)
+  /** Under the clock, one line: the next prayer, its time and how long until it. */
+  private fun lockLine(c: Context, d: JSONObject?, now: Long): RemoteViews {
+    val v = base(c, R.layout.widget_lock_line, d)
     val a = d?.let { around(prayers(it), now) } ?: return empty(v, d)
-    val t = todayOf(c, d, now)
-    countdown(c, v, d, a, now, 13.5f, 13.5f)
-    word(c, v, d, R.id.w_header, d.getJSONObject("labels").optString("next"), 12f)
-    word(c, v, d, R.id.w_name, join(a.next.name, a.next.time), 23f, BOLD)
-    word(c, v, d, R.id.w_time, leftLine(d, t), 13.5f)
-    v.setImageViewBitmap(R.id.w_art, WidgetArt.emblem(c, 76f, leaves(t), magic = false))
+    word(c, v, d, R.id.w_name, join(a.next.name, a.next.time), 17f, BOLD)
+    word(c, v, d, R.id.w_time, untilText(d, a.next.atMs - now), 13f)
     return v
+  }
+
+  /** Under the clock, beside the line: the tree in one colour, a full leaf for each prayer prayed today. */
+  private fun lockTree(c: Context, d: JSONObject?, now: Long): RemoteViews {
+    val v = base(c, R.layout.widget_lock_tree, d)
+    d?.let { around(prayers(it), now) } ?: return empty(v, d)
+    val t = todayOf(c, d, now)
+    v.setImageViewBitmap(R.id.w_art, WidgetArt.mono(c, 56f, leaves(t).count { it == "on" }))
+    v.setContentDescription(R.id.w_art, leftLine(d!!, t))
+    return v
+  }
+
+  /** «بعد ١٨ دقيقة» in the last hour, before that «more than N hours» (`untilText` in widgetData.ts). */
+  private fun untilText(d: JSONObject, msLeft: Long): String {
+    val mins = ((msLeft + 59_999) / 60_000).coerceAtLeast(1)
+    val forms = d.getJSONObject("labels").optJSONObject("until")?.optJSONArray(if (mins <= 60) "min" else "over") ?: return ""
+    val n = if (mins <= 60) mins else (mins - 1) / 60
+    val form = if (n == 1L) 0 else if (n == 2L) 1 else if (n % 100 in 3..10) 2 else 3
+    return forms.optString(form).replace("%N%", digits(d, "$n"))
   }
 
   // ---------- «أقواس اليوم» (4×2) ----------
@@ -404,6 +421,7 @@ object Widgets {
   // ---------- «سماء اليوم» (4×1) ----------
 
   private fun skyNow(c: Context, d: JSONObject?, now: Long, o: Bundle?): RemoteViews {
+    if (onLockScreen(o)) return lockLine(c, d, now)
     val v = base(c, R.layout.widget_skynow, d)
     val a = d?.let { around(prayers(it), now) } ?: return empty(v, d)
     val (w, h) = sizeDp(o, 320f, 100f)
@@ -424,11 +442,22 @@ object Widgets {
 
   // ---------- the one alarm ----------
 
+  /**
+   * When the lock screen words change next: each minute in the last hour, each whole hour before it. The alarm
+   * does not wake the phone, so a sleeping phone redraws as soon as its screen comes on.
+   */
+  private fun nextWords(all: List<P>, now: Long): Long? {
+    val next = all.firstOrNull { it.atMs > now + 1000 } ?: return null
+    val left = next.atMs - now - 1001
+    val step = if (left < 3_600_000) 60_000L else 3_600_000L
+    return next.atMs - (left / step) * step
+  }
+
   private fun tickIntent(c: Context) = PendingIntent.getBroadcast(
     c, TICK, Intent(c, WidgetTick::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
   )
 
-  private fun scheduleTick(c: Context, d: JSONObject?, now: Long, any: Boolean) {
+  private fun scheduleTick(c: Context, d: JSONObject?, now: Long, any: Boolean, locked: Boolean) {
     val am = c.getSystemService(AlarmManager::class.java)
     if (!any) {
       am.cancel(tickIntent(c))
@@ -437,7 +466,8 @@ object Widgets {
     val midnight = Calendar.getInstance().apply {
       add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 5); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
-    val boundary = (d?.let { prayers(it) }.orEmpty().flatMap { listOf(it.atMs, it.endMs, it.altFromMs) } + midnight)
+    val words = if (locked) d?.let { nextWords(prayers(it), now) } else null
+    val boundary = (d?.let { prayers(it) }.orEmpty().flatMap { listOf(it.atMs, it.endMs, it.altFromMs) } + midnight + listOfNotNull(words))
       .filter { it > now + 1000 }
       .minOrNull() ?: midnight
     // The sun, the lantern and the «now» light move: redraw at least every 15 min (inexact is fine).

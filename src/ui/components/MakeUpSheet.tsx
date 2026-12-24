@@ -1,9 +1,10 @@
+import { FlashList } from '@shopify/flash-list';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { dayName, orderMissed, splitRows, type MissedPrayer } from '@/features/habit/makeup';
+import { dayName, orderMissed, type MissedPrayer } from '@/features/habit/makeup';
 import { localizeDigits } from '@/lib/digits';
 import { formatClock, formatGregorianDay } from '@/lib/format';
 import { prayerState } from '@/features/prayer/times';
@@ -36,6 +37,10 @@ export function MakeUpSheet({ visible, hot, gate, today, onClose }: Props) {
     </Sheet>
   );
 }
+
+/** A row (64) and the space under it. */
+const ROW_STEP = 72;
+const Gap = () => <View style={styles.gap} />;
 
 function Bud({ done }: { done: boolean }) {
   return (
@@ -73,7 +78,11 @@ function List({ hot, gate, today, onClose }: Omit<Props, 'visible'>) {
   const title =
     count === 0 ? t('qada.allDone') : t(`${done.size ? 'qada.left' : 'qada.listTitle'}_${pluralForm(count, language)}`, { n: localizeDigits(count, digits) });
   const [confirmAll, setConfirmAll] = useState(false);
-  const { shown, hidden } = splitRows(rows);
+  // The list recycles its rows and needs a real height: what the rows take, up to the sheet's share.
+  const maxList = side ? Math.max(120, height - 270) : 340;
+  const [listHeight, setListHeight] = useState(() => rows.length * ROW_STEP);
+  // A row asked for from a card may be far down the list: open on it.
+  const [hotIndex] = useState(() => Math.max(0, rows.findIndex((r) => r.id === hot)));
   // Where the next prayer is, taken when the list opens.
   const [pointer] = useState(() => {
     const next = prayerState(Date.now(), usePrayerStore.getState().days).next;
@@ -145,33 +154,41 @@ function List({ hot, gate, today, onClose }: Omit<Props, 'visible'>) {
           <AppText style={styles.btnText}>{confirmAll ? t('qada.doneAllConfirm', { n: localizeDigits(count, digits) }) : t('qada.doneAll')}</AppText>
         </Pressable>
       ) : null}
-      <ScrollView style={[styles.rows, side && { maxHeight: Math.max(120, height - 270) }]} contentContainerStyle={styles.rowsContent} nestedScrollEnabled>
-        {shown.map((r) => {
-          const isDone = done.has(r.id);
-          const isHot = r.id === hot && !isDone;
-          const name = t(`prayers.${r.prayer}`);
-          return (
-            <View key={r.id} style={[styles.row, isDone && styles.rowDone, isHot && styles.rowHot]}>
-              <Bud done={isDone} />
-              <View style={styles.rowText}>
-                <AppText style={styles.rowName}>{name}</AppText>
-                <AppText style={styles.rowDay}>{label(r)}</AppText>
-                {isHot && gate ? <AppText style={styles.why}>{t('qada.why')}</AppText> : null}
+      <View style={[styles.rows, { height: Math.min(listHeight, maxList) }]}>
+        <FlashList
+          data={rows}
+          keyExtractor={(r) => String(r.id)}
+          extraData={done}
+          initialScrollIndex={hotIndex}
+          onContentSizeChange={(_, h) => setListHeight(h)}
+          ItemSeparatorComponent={Gap}
+          nestedScrollEnabled
+          renderItem={({ item: r }) => {
+            const isDone = done.has(r.id);
+            const isHot = r.id === hot && !isDone;
+            const name = t(`prayers.${r.prayer}`);
+            return (
+              <View style={[styles.row, isDone && styles.rowDone, isHot && styles.rowHot]}>
+                <Bud done={isDone} />
+                <View style={styles.rowText}>
+                  <AppText style={styles.rowName}>{name}</AppText>
+                  <AppText style={styles.rowDay}>{label(r)}</AppText>
+                  {isHot && gate ? <AppText style={styles.why}>{t('qada.why')}</AppText> : null}
+                </View>
+                {isDone ? (
+                  <AppText accessibilityLabel={t('qada.rowDone')} style={styles.check}>
+                    ✓
+                  </AppText>
+                ) : (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${t('qada.done')} ${name}`} onPress={() => finish(r.id)} style={styles.btn}>
+                    <AppText style={styles.btnText}>{t('today.qadaDone')}</AppText>
+                  </Pressable>
+                )}
               </View>
-              {isDone ? (
-                <AppText accessibilityLabel={t('qada.rowDone')} style={styles.check}>
-                  ✓
-                </AppText>
-              ) : (
-                <Pressable accessibilityRole="button" accessibilityLabel={`${t('qada.done')} ${name}`} onPress={() => finish(r.id)} style={styles.btn}>
-                  <AppText style={styles.btnText}>{t('today.qadaDone')}</AppText>
-                </Pressable>
-              )}
-            </View>
-          );
-        })}
-        {hidden ? <AppText style={styles.more}>{t('qada.more', { n: localizeDigits(hidden, digits) })}</AppText> : null}
-      </ScrollView>
+            );
+          }}
+        />
+      </View>
       <TextButton label={t('onb.later')} onPress={onClose} />
     </>
   );
@@ -211,8 +228,8 @@ const styles = makeStyles(() =>
     },
     verseSrc: { fontSize: 12, lineHeight: 18, color: '#8FA19A' },
     allBtn: { alignSelf: 'stretch', minHeight: 48, justifyContent: 'center' },
-    rows: { alignSelf: 'stretch', maxHeight: 340 },
-    rowsContent: { gap: 8 },
+    rows: { alignSelf: 'stretch' },
+    gap: { height: 8 },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -263,13 +280,6 @@ const styles = makeStyles(() =>
       fontSize: 15,
       lineHeight: 22,
       color: '#1A1F18',
-    },
-    more: {
-      textAlign: 'center',
-      fontSize: 14,
-      lineHeight: 22,
-      color: colors.qadaText,
-      paddingVertical: 4,
     },
   }),
 );
