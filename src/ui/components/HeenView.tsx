@@ -5,7 +5,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { HeenRecord } from '@/features/hadith/heen';
 import { isSaved, toggleSaved } from '@/features/hadith/saved';
-import { splitNarrator, splitWord, titleInText } from '@/features/hadith/text';
+import { label, splitNarrator, splitWord, titleInText } from '@/features/hadith/text';
 import { AppText } from '@/ui/components/AppText';
 import { CheckIcon } from '@/ui/components/Icons';
 import { colors, fonts, makeStyles } from '@/ui/theme';
@@ -73,7 +73,8 @@ export function HeenView({ rec, lang }: { rec: HeenRecord; lang: 'ar' | 'en' }) 
   const { t } = useTranslation();
   const [saved, setSaved] = useState(() => isSaved(id));
   const rtl = !en;
-  const tag = view.tag.replace(/[.،\s]+$/, '') || t('hadith.agreed');
+  const tag = label(view.tag);
+  const grade = label(view.grade);
   const share = () => void Share.share({ message: `${view.text}\n\n${t('hadith.shareFrom')}` });
   // Arabic: narrator + words, with the title phrase marked inside the words. English: the translation as it is, with the
   // title once as a small heading (the Arabic phrase is not in the English text).
@@ -103,13 +104,15 @@ export function HeenView({ rec, lang }: { rec: HeenRecord; lang: 'ar' | 'en' }) 
           )}
         </AppText>
         <View style={styles.chips}>
-          <View style={[styles.chip, styles.chipLeaf]}>
-            <CheckIcon size={12} color={colors.leafGlow} strokeWidth={2.4} />
-            <AppText style={styles.chipLeafText}>{tag}</AppText>
-          </View>
-          {view.grade ? (
+          {tag ? (
+            <View style={[styles.chip, styles.chipLeaf]}>
+              <CheckIcon size={12} color={colors.leafGlow} strokeWidth={2.4} />
+              <AppText style={styles.chipLeafText}>{tag}</AppText>
+            </View>
+          ) : null}
+          {grade ? (
             <View style={[styles.chip, styles.chipGold]}>
-              <AppText style={styles.chipGoldText}>{view.grade.replace(/[.\s]+$/, '')}</AppText>
+              <AppText style={styles.chipGoldText}>{grade}</AppText>
             </View>
           ) : null}
         </View>

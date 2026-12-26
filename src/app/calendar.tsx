@@ -122,6 +122,10 @@ export default function IslamicCalendarScreen() {
           ))}
         </View>
 
+        <Pressable accessibilityRole="link" onPress={() => router.push('/fasting' as never)} style={styles.tab}>
+          <AppText style={styles.tabText}>{t('fasting.row')}</AppText>
+        </Pressable>
+
         {seen.month ? (
           <View style={tab === 'month' ? styles.pane : styles.hidden}>
             <ScrollView contentContainerStyle={styles.monthBody} showsVerticalScrollIndicator={false}>

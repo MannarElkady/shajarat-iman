@@ -8,7 +8,7 @@ export type OverlayEntry = {
   key: string;
   date: string;
   prayer: string;
-  kind: 'adhan' | 'reask' | 'followup' | 'anchor' | 'quran' | 'nafl' | 'azkar' | 'tasbeeh' | 'mute' | 'friday' | 'live' | 'excused' | 'hadith';
+  kind: 'adhan' | 'reask' | 'followup' | 'anchor' | 'quran' | 'nafl' | 'azkar' | 'tasbeeh' | 'mute' | 'friday' | 'live' | 'excused' | 'hadith' | 'fastback';
   atMs: number;
   windowEndMs: number;
   rtl: boolean;
@@ -38,6 +38,8 @@ type Native = {
   openPolicySettings(): void;
   liveUpdatesAllowed(): boolean;
   openLiveSettings(): void;
+  batteryAllowed(): boolean;
+  openBatterySettings(): void;
   scheduleAlarms(json: string, channelName: string): number;
   cancelAll(): void;
   drainAnswers(): string;
@@ -92,6 +94,21 @@ export const PrayerOverlay = {
     }
   },
   openPolicySettings: () => native?.openPolicySettings(),
+  /** May the app work in the background? An older native build or another platform says yes (nothing to fix there). */
+  batteryAllowed: (): boolean => {
+    try {
+      return native?.batteryAllowed() ?? true;
+    } catch {
+      return true;
+    }
+  },
+  openBatterySettings: () => {
+    try {
+      native?.openBatterySettings();
+    } catch {
+      /* older native build */
+    }
+  },
   /** Android 16+: may this app post Live Updates (the always-on display)? An older native build or Android gives false. */
   liveUpdatesAllowed: (): boolean => {
     try {

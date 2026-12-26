@@ -55,7 +55,7 @@ object Overlay {
   fun isPrayerShowing() = card != null && current?.kind !in GENTLE
 
   /** Cards that never record a prayer and give way to a prayer card (D172 adds «أيام العذر» and «حديث اليوم»). */
-  val GENTLE = setOf("azkar", "excused", "hadith")
+  val GENTLE = setOf("azkar", "excused", "hadith", "fastback")
 
   private var whisperView: View? = null
   private var whisperTask: Runnable? = null
@@ -319,6 +319,7 @@ object Overlay {
     "anchor", "nafl" -> anchorParts(c, ui, s)
     "azkar" -> azkarParts(c, ui, s)
     "excused" -> excusedParts(c, ui, s.e)
+    "fastback" -> fastBackParts(c, ui, s.e)
     "hadith" -> hadithParts(c, ui, s.e)
     else -> if (s.comeback) comebackParts(c, ui, s) else adhanParts(c, ui, s)
   }
@@ -572,7 +573,7 @@ object Overlay {
     fun record() {
       if (s.azkarRecorded) return
       s.azkarRecorded = true
-      Store.pushAzkar(c, e.date, e.str("time").ifEmpty { "morning" })
+      if (!e.sample) Store.pushAzkar(c, e.date, e.str("time").ifEmpty { "morning" })
     }
     fun count(i: Int, by: Int) {
       counts[i] = (counts[i] + by).coerceAtMost(totals[i])
@@ -646,6 +647,15 @@ object Overlay {
       ui.text(e.str("body"), 15f, "#C3CEC8", lineHeight = 1.7f),
       ui.text(e.str("note"), 12f, "#9AA8A1"),
     )
+    val yes = ui.goldButton(e.str("yes"), 56, check = false) { openLink(c, e) }
+    val no = ui.glassButton(e.str("no"), 56) { Fallback.cancel(c, e); dismiss(c) }
+    return Parts(head, body, listOf(yes, no))
+  }
+
+  /** «هل عدت إلى الصيام؟»: the same question as «أيام العذر», with the lantern. It never names the reason. */
+  private fun fastBackParts(c: Context, ui: Ui, e: Entry): Parts {
+    val head = header(ui, lineIcon(c, ui, Arts.lantern(rgba("#F0CF85"))), e.str("eyebrow"), e.str("title"))
+    val body = listOf(ui.text(e.str("body"), 15f, "#C3CEC8", lineHeight = 1.7f), ui.text(e.str("note"), 12f, "#9AA8A1"))
     val yes = ui.goldButton(e.str("yes"), 56, check = false) { openLink(c, e) }
     val no = ui.glassButton(e.str("no"), 56) { Fallback.cancel(c, e); dismiss(c) }
     return Parts(head, body, listOf(yes, no))

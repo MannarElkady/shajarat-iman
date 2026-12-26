@@ -10,6 +10,7 @@ import { AppState } from 'react-native';
 import type { OverlayEntry } from '../../../../modules/prayer-overlay';
 import { gainFor, soundFor } from '@/features/habit/sound';
 import { alertsFor } from '@/features/prayer/alerts';
+import { cardOf, shownAs, DEFAULT_CARD_PREFS } from '@/features/prayer/cardPrefs';
 import { currentCard } from '@/features/prayer/currentCard';
 import { getAzkar, getAzkarDone, getTasbeeh, recordAzkarDone } from '@/features/azkar/azkarRepo';
 import { DEFAULT_PAUSE_ASK, PAUSE_ASK_KEY } from '@/features/habit/pauseAsk';
@@ -21,6 +22,7 @@ import { azkarEntries } from '@/notifications/azkar';
 import { toEntry, type CardContext } from '@/notifications/cards';
 import { dailyHadithEntries, dailyHadithPlan, loadDailyRecords } from '@/notifications/dailyHadith';
 import { excusedAskEntries } from '@/notifications/excusedAsk';
+import { fastAskEntries } from '@/notifications/fastAsk';
 import { naflCards, toNaflEntry } from '@/notifications/nafl';
 import { cardContext, usePrayerStore } from '@/state/prayerStore';
 import { useSoundStore } from '@/state/soundStore';
@@ -48,7 +50,8 @@ async function gentleEntries(now: number, ctx: CardContext, logged: Set<string>)
   const done = new Set(getAzkarDone());
   const azkar = azkarEntries(now - DAY / 8, days, ctx.lang, ctx.azkar ?? getAzkar(), ctx.tasbeeh ?? getTasbeeh()).filter((e) => e.kind !== 'azkar' || !done.has(`${e.date}|${e.s.time}`));
   const nafl = naflCards(now - DAY, days, ctx.sunnah ?? [], logged).map((c) => toNaflEntry(c, ctx));
-  return [...excused, ...hadith, ...azkar, ...nafl];
+  const fasting = fastAskEntries(now - DAY / 2, ctx.lang, getSetting<string>(PAUSE_ASK_KEY, DEFAULT_PAUSE_ASK));
+  return [...excused, ...fasting, ...hadith, ...azkar, ...nafl];
 }
 
 async function lookNow(now: number): Promise<{ shown: Shown | null; nextAt: number | null }> {
@@ -63,10 +66,16 @@ async function lookNow(now: number): Promise<{ shown: Shown | null; nextAt: numb
     jumuahTime: ctx.jumuahTime,
     alerts: alerts ? (p) => alertsFor(alerts, p) : undefined,
   });
-  const gentle = currentGentle(now, await gentleEntries(now, ctx, logged), wasSeen);
+  const prefs = ctx.cards ?? DEFAULT_CARD_PREFS;
+  // Set to «notification only»: the notification still comes, the card in the app does not.
+  const inApp = (kind: OverlayEntry['kind']) => {
+    const id = cardOf(kind);
+    return !id || shownAs(prefs, id) === 'card';
+  };
+  const gentle = currentGentle(now, (await gentleEntries(now, ctx, logged)).filter((e) => inApp(e.kind) && !(e.kind === 'nafl' && prefs.naflOff)), wasSeen);
   const times = [nextPrayer, gentle.nextAt].filter((t): t is number => !!t);
   const nextAt = times.length ? Math.min(...times) : null;
-  if (ctx.paused || !card || done.has(card.id)) return { shown: gentle.entry ? { entry: gentle.entry, comeback: false, logged, round: 0 } : null, nextAt };
+  if (ctx.paused || !card || done.has(card.id) || !inApp(card.kind)) return { shown: gentle.entry ? { entry: gentle.entry, comeback: false, logged, round: 0 } : null, nextAt };
   const entry = toEntry(card, ctx);
   const comeback = card.kind === 'adhan' && !!entry.s.prevKey && !prayedKeys(trackingSince()).has(entry.s.prevKey);
   return { shown: { entry, comeback, logged, round: 0 }, nextAt };
@@ -137,7 +146,7 @@ export function PrayerCardHost() {
   };
   const changed = () => void usePrayerStore.getState().refresh();
 
-  if (e.kind === 'azkar' || e.kind === 'hadith' || e.kind === 'excused' || e.kind === 'tasbeeh') {
+  if (e.kind === 'azkar' || e.kind === 'hadith' || e.kind === 'excused' || e.kind === 'fastback' || e.kind === 'tasbeeh') {
     const leave = () => {
       markSeen(e.id);
       show(null);

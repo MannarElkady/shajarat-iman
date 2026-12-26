@@ -30,9 +30,11 @@ import { naflCards, toNaflEntry } from './nafl';
 import { scheduleFastReminders } from './fastNotes';
 import { dailyHadithEntries, dailyHadithPlan, loadDailyRecords, scheduleDailyHadithNotifications } from './dailyHadith';
 import { excusedAskEntries } from './excusedAsk';
+import { fastAskEntries, scheduleFastAsk } from './fastAsk';
 import { fridayHourEntries } from './fridayHour';
 import { scheduleIosPrayers } from './iosPrayer';
 import { getLiveNext, liveNextEntries } from './liveNext';
+import { DEFAULT_CARD_PREFS, withCardPrefs, type CardPrefs } from '@/features/prayer/cardPrefs';
 import { scheduleSuhoor } from './ramadanNotes';
 import { ADHAN_PREFIX, buildCardPlan, cardKey, jumuahReminders, quranReminders, type PlannedCard } from './schedule';
 
@@ -84,6 +86,8 @@ export type CardContext = {
   /** Morning/evening azkar cards and the tasbeeh whisper (M12). */
   azkar?: AzkarSettings;
   tasbeeh?: TasbeehSettings;
+  /** How each card shows and sounds, and the lock screen's choices. */
+  cards?: CardPrefs;
 };
 
 /**
@@ -294,15 +298,21 @@ export async function rescheduleCards(days: DayTimes[], logged: Set<string>, ctx
   await schedulePauseAsk(!!ctx.paused && !PrayerOverlay.available, ctx.lang).catch(() => undefined);
   // «حديث اليوم» (D172): none when off or during «أيام العذر»; iOS gets a quiet notification instead of the card.
   const hadithPlan = dailyHadithPlan(now, getDailyHadith(), !!ctx.paused);
-  const hadith = dailyHadithEntries(hadithPlan, await loadDailyRecords(hadithPlan).catch(() => ({})), ctx.lang);
+  const cards = ctx.cards ?? DEFAULT_CARD_PREFS;
+  const quiet = i18n.getFixedT(ctx.lang)('card.quietChannel');
+  const hadith = dailyHadithEntries(hadithPlan, await loadDailyRecords(hadithPlan).catch(() => ({})), ctx.lang).map((e) => withCardPrefs(e, cards, quiet));
   if (!PrayerOverlay.available) await scheduleDailyHadithNotifications(hadith, ctx.lang).catch(() => undefined);
   const themed = (list: OverlayEntry[]) => list.map((e) => ({ ...e, s: { ...e.s, theme: ctx.theme ?? 'system' } }));
   await scheduleSuhoor(days, ctx.lang, !!ctx.paused, now).catch(() => undefined);
   await scheduleFastReminders(ctx.lang, !!ctx.paused, now).catch(() => undefined);
+  // «هل عدت إلى الصيام؟»: only while a reason lasts more than a day, and never beside «أيام العذر».
+  const askTime = getSetting<string>(PAUSE_ASK_KEY, DEFAULT_PAUSE_ASK);
+  const fasting = ctx.paused ? [] : fastAskEntries(now, ctx.lang, askTime).map((e) => withCardPrefs(e, cards, quiet));
+  if (!PrayerOverlay.available) await scheduleFastAsk(fasting, ctx.lang).catch(() => undefined);
   // Paused: only the daily question remains (no prayer, azkar or hadith cards).
   if (ctx.paused && Platform.OS === 'ios') await scheduleIosPrayers([], ctx.lang).catch(() => undefined);
   if (ctx.paused)
-    return PrayerOverlay.schedule(themed(excusedAskEntries(now, true, ctx.lang, getSetting<string>(PAUSE_ASK_KEY, DEFAULT_PAUSE_ASK))), i18n.getFixedT(ctx.lang)('card.channel'));
+    return PrayerOverlay.schedule(themed(excusedAskEntries(now, true, ctx.lang, getSetting<string>(PAUSE_ASK_KEY, DEFAULT_PAUSE_ASK)).map((e) => withCardPrefs(e, cards, quiet))), i18n.getFixedT(ctx.lang)('card.channel'));
   const anchorTimes = Object.fromEntries((ctx.anchors ?? []).map((a) => [a.prayer, a.time]));
   const alerts = ctx.alerts;
   const plan = buildCardPlan(now, days, {
@@ -313,18 +323,19 @@ export async function rescheduleCards(days: DayTimes[], logged: Set<string>, ctx
     alerts: alerts ? (p) => alertsFor(alerts, p) : undefined,
     quietDays: ADHAN_DAYS,
   });
-  const reminders = quranReminders(now, days, ctx.quranOffsetMin ?? 20, logged).filter((c) => ctx.story?.(c.date));
-  const nafl = naflCards(now, days, ctx.sunnah ?? [], logged).map((c) => toNaflEntry(c, ctx));
+  const reminders = cards.storyOff ? [] : quranReminders(now, days, ctx.quranOffsetMin ?? 20, logged).filter((c) => ctx.story?.(c.date));
+  const nafl = cards.naflOff ? [] : naflCards(now, days, ctx.sunnah ?? [], logged).map((c) => toNaflEntry(c, ctx));
   const azkar = azkarEntries(now, days, ctx.lang, ctx.azkar ?? DEFAULT_AZKAR, ctx.tasbeeh ?? DEFAULT_TASBEEH);
+  const planned = [...[...plan, ...reminders].map((c) => toEntry(c, ctx)), ...nafl, ...azkar].map((e) => withCardPrefs(e, cards, quiet));
   // iPhone: the same plan as notifications, after all the others so it takes only the places they leave.
   if (Platform.OS === 'ios') {
     const friday = fridayHourEntries(now, days, loadReminders().fridayHour, ctx.lang, ctx.digits);
-    await scheduleIosPrayers([...[...plan, ...reminders].map((c) => toEntry(c, ctx)), ...nafl, ...azkar, ...friday], ctx.lang, !!ctx.sound?.onSilent);
+    await scheduleIosPrayers([...planned, ...friday], ctx.lang, !!ctx.sound?.onSilent);
   }
   const mute = muteEntries(now, days, getMute(), 3, ctx.lang === 'ar');
   const friday = fridayHourEntries(now, days, loadReminders().fridayHour, ctx.lang, ctx.digits);
-  const live = liveNextEntries(now, days, getLiveNext(), ctx.lang, ctx.digits);
-  const entries = themed([...[...plan, ...reminders].map((c) => toEntry(c, ctx)), ...nafl, ...azkar, ...mute, ...friday, ...live, ...hadith]);
+  const live = liveNextEntries(now, days, getLiveNext(), ctx.lang, ctx.digits, cards.live);
+  const entries = themed([...planned, ...mute, ...friday, ...live, ...hadith, ...fasting]);
   return PrayerOverlay.schedule(entries, i18n.getFixedT(ctx.lang)('card.channel'));
 }
 

@@ -45,8 +45,8 @@ test('a right-to-left row is reversed, because the widget reads left to right', 
   expect(names(true)).toEqual(['isha', 'fajr']);
 });
 
-test('only the lantern and my tree have a lock screen look', () => {
-  expect(IOS_WIDGETS.filter((n) => iosTimeline(n, data(), NOW)[0].lock)).toEqual(['Lantern', 'MyTree']);
+test('only the lantern has a lock screen look', () => {
+  expect(IOS_WIDGETS.filter((n) => iosTimeline(n, data(), NOW)[0].lock)).toEqual(['Lantern']);
 });
 
 test('the Live Activity names the next prayer and ends at its time', () => {

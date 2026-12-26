@@ -58,6 +58,18 @@ class PrayerOverlayModule : Module() {
 
     Function("cancelAll") { Scheduler.cancelAll(context) }
 
+    /** Is this app free to work in the background («Unrestricted» battery use)? Only read: asking for it is restricted by Play. */
+    Function("batteryAllowed") {
+      context.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    /** The app's own system page, where Battery is. */
+    Function("openBatterySettings") {
+      val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      context.startActivity(i)
+    }
+
     /** The always-on display (Android 16+): may this app post Live Updates, and the system page that turns them on. */
     Function("liveUpdatesAllowed") { Fallback.liveAllowed(context) }
     Function("openLiveSettings") { Fallback.openLiveSettings(context) }

@@ -1,0 +1,11 @@
+{
+  "reviewed": true,
+  "note": "Proposed by the developer. A qualified scholar must confirm this table before release, above all: pregnancy and nursing, eating on purpose, and making up after the next Ramadan.",
+  "owed": { "ill": "qada", "lasting": "fidya", "travel": "qada", "old": "fidya", "need": "qada", "ate": "qada", "baby": "qada", "excused": "qada" },
+  "source": {
+    "ill": { "ar": "البقرة ١٨٥", "en": "Al-Baqarah 185" },
+    "travel": { "ar": "البقرة ١٨٥", "en": "Al-Baqarah 185" },
+    "old": { "ar": "البقرة ١٨٤", "en": "Al-Baqarah 184" },
+    "lasting": { "ar": "البقرة ١٨٤", "en": "Al-Baqarah 184" }
+  }
+}

@@ -265,22 +265,6 @@ function drawArch(cv: SkCanvas, w: number, h: number, index: number, look: 'on' 
 }
 
 /** The widget's night (or paper) with its few stars. */
-/** The one-colour tree of the lock screen, drawn in 48 × 48 as on the design page. */
-function drawMono(cv: SkCanvas, filled: number) {
-  const line = stroke('#FFFFFF', 1.6);
-  line.setStrokeCap(StrokeCap.Round);
-  cv.drawPath(Skia.Path.MakeFromSVGString('M24 44V20M24 34c-5-1-9-4-10-8M24 31c5-1 9-4 10-8M20 44h8')!, line);
-  const leaf = Skia.Path.MakeFromSVGString('M0 0C3-6 10-6 14 0C10 6 3 6 0 0Z')!;
-  [[14, 26, -150], [34, 23, -30], [24, 20, -90], [18, 30, -120], [30, 27, -60]].forEach(([x, y, turn], i) => {
-    cv.save();
-    cv.translate(x, y);
-    cv.rotate(turn, 0, 0);
-    if (i < filled) cv.drawPath(leaf, fill('#FFFFFF'));
-    cv.drawPath(leaf, line);
-    cv.restore();
-  });
-}
-
 function drawNight(cv: SkCanvas, w: number, h: number, light: boolean) {
   const [a, b, c] = light ? ['#FFFBF0', '#F6EEDB', '#EADFC4'] : ['#1D4636', '#0E2620', '#081512'];
   const p = fill(a);
@@ -324,12 +308,6 @@ async function paint(art: Art, light: boolean): Promise<{ png: string; w: number
     w = art.width;
     h = (art.width * 78) / 68;
     draw = (cv) => drawEmblem(cv, w / 68, art.states, art.magic, light);
-  } else if (art.kind === 'mono') {
-    w = h = 56;
-    draw = (cv) => {
-      cv.scale(56 / 48, 56 / 48);
-      drawMono(cv, art.filled);
-    };
   } else if (art.kind === 'mark') {
     w = h = 30;
     draw = (cv) => {

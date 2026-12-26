@@ -243,6 +243,8 @@ function Line({ size = 18, color, strokeWidth = 1.7, d, dots }: IconProps & { d:
 }
 export const SpeakerIcon = (p: IconProps) => <Line {...p} d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />;
 export const BellIcon = (p: IconProps) => <Line {...p} d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />;
+export const BatteryIcon = (p: IconProps) => <Line {...p} d="M3 8h15v8H3zM21 11v2M6 11v2M9 11v2" />;
+export const PhoneIcon = (p: IconProps) => <Line {...p} d="M7 2.5h10v19H7zM11 18.5h2" />;
 export const BeadsIcon = (p: IconProps) => (
   <Line {...p} d="M12 20v2" dots={[[12, 4, 1.6], [17.7, 6.3, 1.6], [20, 12, 1.6], [17.7, 17.7, 1.6], [12, 20, 1.6], [6.3, 17.7, 1.6], [4, 12, 1.6], [6.3, 6.3, 1.6]]} />
 );

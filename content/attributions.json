@@ -242,16 +242,16 @@
   {
     "id": "hadith-heen",
     "what": {
-      "ar": "الأحاديث المتفق عليها وشرحها وفوائدها ومعاني كلماتها",
-      "en": "Agreed-upon hadith with their explanation, benefits and word meanings"
+      "ar": "الأحاديث وشرحها وفوائدها ومعاني كلماتها",
+      "en": "Hadith with their explanation, benefits and word meanings"
     },
     "source": {
-      "ar": "HadeethEnc.com (مركز رواد الترجمة) — العربية v1.8.0 (2026-10-14)، الإنجليزية v1.25.0 (2026-05-10)",
-      "en": "HadeethEnc.com (Rowwad Translation Center) — Arabic v1.8.0 (2026-10-14), English v1.25.0 (2026-05-10)"
+      "ar": "HadeethEnc.com (مركز رواد الترجمة) — العربية v1.9.0 (2026-12-23)، الإنجليزية v1.25.0 (2026-05-10)",
+      "en": "HadeethEnc.com (Rowwad Translation Center) — Arabic v1.9.0 (2026-12-23), English v1.25.0 (2026-05-10)"
     },
     "licence": {
-      "ar": "نص الأحاديث وشرحها وفوائدها ومعاني كلماتها كما نشرها الموقع بلا تغيير في المعنى. المتفق عليه منها فقط. مخزَّنة داخل التطبيق.",
-      "en": "Hadith text, explanation, benefits and word meanings as published by the site, with no change in meaning; only the agreed-upon ones, stored inside the app."
+      "ar": "نص الأحاديث وشرحها وفوائدها ومعاني كلماتها كما نشرها الموقع بلا تغيير في المعنى، ولكل حديث مصدره ودرجته. مخزَّنة داخل التطبيق.",
+      "en": "Hadith text, explanation, benefits and word meanings as published by the site, with no change in meaning; each hadith keeps its own source and grade. Stored inside the app."
     },
     "url": "https://hadeethenc.com"
   }

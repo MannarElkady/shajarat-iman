@@ -11,6 +11,7 @@ import { loadAnchors } from '@/features/habit/planRepo';
 import { getAzkar, getTasbeeh } from '@/features/azkar/azkarRepo';
 import { rescheduleCards, type CardContext } from '@/notifications/cards';
 import { getAlerts } from '@/features/prayer/alertsRepo';
+import { getCardPrefs } from '@/features/prayer/cardPrefsRepo';
 import { getJumuahTime } from '@/features/prayer/jumuahRepo';
 import { pushWidgets } from '@/features/widgets/pushWidgets';
 import { useAppStore } from '@/state/appStore';
@@ -160,6 +161,7 @@ export function cardContext(days: DayTimes[], logged: Set<string>): CardContext 
     naflSound: getSetting<string>('naflSound', 'silent'),
     azkar: getAzkar(),
     tasbeeh: getTasbeeh(),
+    cards: getCardPrefs(),
     theme: useThemeStore.getState().mode,
     days,
     trackingStartMs: trackingStartMs(),

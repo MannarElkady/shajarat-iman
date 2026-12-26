@@ -1,5 +1,5 @@
 /**
- * The hadith data (M13b, D129): HadeethEnc.com's agreed-upon hadith, stored in the app as `.heen` files (40 hadith each) and read when
+ * The hadith data (M13b, D129): HadeethEnc.com's encyclopedia, stored in the app as `.heen` files (40 hadith each) and read when
  * needed. The text is exactly as HadeethEnc gives it (their terms: keep the meaning unchanged, credit HadeethEnc.com — the credit and the
  * data versions are on the sources screen). No network is used.
  */

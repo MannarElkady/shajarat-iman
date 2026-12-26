@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { hadithOfDay } from '@/features/hadith/today';
 import { itemsOf, LIBRARY_OCCASIONS, type Occasion, type OccasionIcon } from '@/features/dua/occasions';
 import { searchText } from '@/features/hadith/heen';
-import { childrenOf, countOf, getCategory, getItem, searchTitles, type HeenItem } from '@/features/hadith/heenIndex';
+import { childrenOf, countOf, getCategory, getItem, searchTitles, type HeenCategory, type HeenItem } from '@/features/hadith/heenIndex';
 import { getSaved } from '@/features/hadith/saved';
 import { normalizeArabic, splitMatch } from '@/features/hadith/text';
 import { localizeDigits } from '@/lib/digits';
@@ -15,6 +15,7 @@ import { pluralForm } from '@/lib/plural';
 import { useAppStore } from '@/state/appStore';
 import { AppText } from '@/ui/components/AppText';
 import { GlassIconButton } from '@/ui/components/GlassIconButton';
+import { HeenTags } from '@/ui/components/HeenTags';
 import { BackIcon, BookIcon, BookmarkIcon, DuaIcon, ForwardIcon, LeafIcon, MoonIcon, PlaneIcon, SearchIcon } from '@/ui/components/Icons';
 import { ScreenBackground } from '@/ui/components/ScreenBackground';
 import { colors, fonts, lc, makeStyles } from '@/ui/theme';
@@ -27,6 +28,8 @@ const ICONS: Record<OccasionIcon, (c: string, size: number) => ReactNode> = {
 };
 
 const ROSE = '#F4B6A8';
+/** «فقه العبادات»: its books sit one tap from this page, because they are what people look for most. */
+const WORSHIP = '121';
 
 /**
  * «الحديث والأدعية» (design §٤٣, new in §٤٨): one search over both and the saved button; then «حديث اليوم», the occasions
@@ -72,6 +75,10 @@ export default function LibraryScreen() {
     return word ? LIBRARY_OCCASIONS.filter((o) => normalizeArabic(o.ar).includes(key) || o.en.toLowerCase().includes(key)) : LIBRARY_OCCASIONS;
   }, [word]);
   const topics = useMemo(() => childrenOf(null), []);
+  const worship = useMemo(() => childrenOf(WORSHIP), []);
+  const catName = (c: HeenCategory) => (language === 'en' && c.en) || c.ar;
+  const inside = (c: HeenCategory) =>
+    childrenOf(c.id).sort((a, b) => countOf(b.id) - countOf(a.id)).slice(0, 3).map(catName).join(language === 'en' ? ', ' : '، ');
   // «حديث اليوم»: the same pick as «البستان» and the card over apps (D172).
   const today = useMemo(() => hadithOfDay(), []);
   const topic = today.cats[0] ? getCategory(today.cats[0]) : undefined;
@@ -126,7 +133,9 @@ export default function LibraryScreen() {
         «{(language === 'en' && today.en) || today.ar}»
       </AppText>
       <View style={styles.heroFoot}>
-        <AppText style={styles.agreed}>{t('hadith.agreed')}</AppText>
+        <View style={styles.heroTags}>
+          <HeenTags item={today} />
+        </View>
         <View style={styles.read}>
           <AppText style={styles.readText}>{t('hadith.todayOpen')}</AppText>
         </View>
@@ -204,10 +213,20 @@ export default function LibraryScreen() {
                 {hero}
                 <View style={styles.section}>{heading(t('hadith.occasionsTitle'))}</View>
                 {row}
+                <View style={styles.section}>{heading(t('hadith.worshipTitle'))}</View>
+                <View style={styles.books}>
+                  {worship.map((c) => (
+                    <Pressable key={c.id} accessibilityRole="link" onPress={() => router.push(`/hadith/c/${c.id}` as Href)} style={styles.book}>
+                      <AppText style={styles.bookName} numberOfLines={2}>
+                        {catName(c)}
+                      </AppText>
+                      <AppText style={styles.ringText}>{num(countOf(c.id))}</AppText>
+                    </Pressable>
+                  ))}
+                </View>
                 <View style={styles.section}>{heading(t('hadith.libraryTitle'))}</View>
               </View>
             }
-            ListFooterComponent={<AppText style={styles.note}>{t('hadith.note')}</AppText>}
             renderItem={({ item }) => (
               <Pressable accessibilityRole="link" onPress={() => router.push(`/hadith/c/${item.id}` as Href)} style={styles.topic}>
                 <View style={styles.ring}>
@@ -215,9 +234,14 @@ export default function LibraryScreen() {
                     {num(countOf(item.id))}
                   </AppText>
                 </View>
-                <AppText style={styles.topicName} numberOfLines={1}>
-                  {(language === 'en' && item.en) || item.ar}
-                </AppText>
+                <View style={styles.topicText}>
+                  <AppText style={styles.topicName}>{catName(item)}</AppText>
+                  {inside(item) ? (
+                    <AppText style={styles.topicInside} numberOfLines={2}>
+                      {inside(item)}
+                    </AppText>
+                  ) : null}
+                </View>
                 <ForwardIcon size={16} color={colors.textSubtle} />
               </Pressable>
             )}
@@ -272,8 +296,8 @@ const styles = makeStyles(() =>
     heroLabel: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 21, color: colors.gold },
     heroTopic: { fontSize: 11, lineHeight: 16, color: colors.textMuted },
     heroText: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 30, color: colors.textStrong, textAlign: 'auto' },
-    heroFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    agreed: { fontSize: 11, lineHeight: 16, color: lc('#8FD3AE'), paddingHorizontal: 10, paddingVertical: 2, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(143,211,174,0.45)' },
+    heroFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+    heroTags: { flex: 1 },
     read: { paddingHorizontal: 16, paddingVertical: 6, borderRadius: 16, backgroundColor: '#E9C373' },
     readText: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 19, color: '#14201B' },
     section: { marginTop: 16, marginBottom: 8 },
@@ -286,11 +310,15 @@ const styles = makeStyles(() =>
     topic: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.borderMuted, backgroundColor: colors.glass },
     ring: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3, borderWidth: 1, borderColor: 'rgba(240,207,133,0.55)', backgroundColor: lc('#16301F') },
     ringText: { fontFamily: fonts.bold, fontSize: 11, color: colors.gold },
-    topicName: { flex: 1, fontFamily: fonts.semibold, fontSize: 14.5, lineHeight: 22, color: colors.textStrong },
+    topicText: { flex: 1, paddingVertical: 8 },
+    topicName: { fontFamily: fonts.semibold, fontSize: 14.5, lineHeight: 22, color: colors.textStrong },
+    topicInside: { fontSize: 11.5, lineHeight: 18, color: colors.textFaint },
+    books: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    book: { flexGrow: 1, flexBasis: '30%', minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 6, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.borderMuted, backgroundColor: colors.glass },
+    bookName: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 21, color: colors.textStrong, textAlign: 'center' },
     hit: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: colors.borderMuted, backgroundColor: colors.glass },
     hitText: { flex: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 25, color: colors.text, textAlign: 'auto' },
     mark: { color: colors.gold, backgroundColor: 'rgba(240,207,133,0.22)' },
     empty: { fontSize: 15, lineHeight: 24, color: colors.textMuted, textAlign: 'center', marginTop: 24 },
-    note: { fontSize: 12, lineHeight: 19, color: colors.textFaint, textAlign: 'center', marginTop: 10 },
   }),
 );

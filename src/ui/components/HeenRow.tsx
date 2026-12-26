@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { HeenItem } from '@/features/hadith/heenIndex';
 import { useAppStore } from '@/state/appStore';
 import { AppText } from '@/ui/components/AppText';
+import { HeenTags } from '@/ui/components/HeenTags';
 import { ForwardIcon } from '@/ui/components/Icons';
 import { colors, fonts, makeStyles } from '@/ui/theme';
 
@@ -18,6 +19,7 @@ export function HeenRow({ item }: { item: HeenItem }) {
         <AppText numberOfLines={3} style={styles.title}>
           {title}
         </AppText>
+        <HeenTags item={item} />
       </View>
       <ForwardIcon color={colors.textSubtle} />
     </Pressable>
@@ -38,7 +40,7 @@ const styles = makeStyles(() =>
       borderColor: 'rgba(169,181,174,0.22)',
       backgroundColor: colors.glass,
     },
-    text: { flex: 1 },
+    text: { flex: 1, gap: 8 },
     title: { fontFamily: fonts.medium, fontSize: 15.5, lineHeight: 25, color: colors.text, textAlign: 'auto' },
   }),
 );

@@ -41,6 +41,8 @@ type Props = {
   one?: TodayAction;
   /** Answers on their own row, the gold one first. */
   acts?: TodayAction[];
+  /** A small line under the answers. */
+  foot?: string;
 };
 
 function Gold({ action, style }: { action: TodayAction; style?: object }) {
@@ -53,7 +55,7 @@ function Gold({ action, style }: { action: TodayAction; style?: object }) {
   );
 }
 
-export function TodayCard({ picture, title, sub, hot, onPress, onClose, closeLabel, one, acts }: Props) {
+export function TodayCard({ picture, title, sub, hot, onPress, onClose, closeLabel, one, acts, foot }: Props) {
   const { t } = useTranslation();
   const inside = (
     <>
@@ -87,6 +89,7 @@ export function TodayCard({ picture, title, sub, hot, onPress, onClose, closeLab
           ) : null}
         </View>
       ) : null}
+      {foot ? <AppText style={styles.foot}>{foot}</AppText> : null}
     </>
   );
   return onPress ? (
@@ -122,6 +125,7 @@ const styles = makeStyles(() =>
     one: { minWidth: 84 },
     acts: { flexDirection: 'row', gap: 8 },
     act: { flex: 1 },
+    foot: { fontSize: 12, lineHeight: 18, color: colors.textFaint, textAlign: 'center' },
     gold: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
     goldText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 22, color: colors.onGold, textAlign: 'center' },
     glass: {

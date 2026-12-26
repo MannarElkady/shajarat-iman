@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { alertsFor, FOLLOW_CHOICES, REASK_CHOICES, SOUND_CHOICES, UNDO_CHOICES, type UndoSec, type AlertSettings as Settings, type PrayerAlerts } from '@/features/prayer/alerts';
 import { getAlerts, setAlerts } from '@/features/prayer/alertsRepo';
@@ -8,11 +8,9 @@ import { findDay } from '@/features/prayer/times';
 import { PRAYERS, type Prayer } from '@/features/prayer/types';
 import { localDayKey } from '@/lib/dates';
 import { formatClock } from '@/lib/format';
-import { getLiveNext, setLiveNext } from '@/notifications/liveNext';
 import { buildCardPlan } from '@/notifications/schedule';
 import { useAppStore } from '@/state/appStore';
 import { usePrayerStore } from '@/state/prayerStore';
-import { PrayerOverlay } from '../../../modules/prayer-overlay';
 import { AppText } from '@/ui/components/AppText';
 import { Toggle } from '@/ui/components/Toggle';
 import { WheelMinutes } from '@/ui/components/WheelTime';
@@ -163,51 +161,6 @@ export function Chips<T extends string | number>({
           <AppText style={[styles.chipText, v === value && styles.chipTextOn]}>{label(v)}</AppText>
         </Pressable>
       ))}
-    </View>
-  );
-}
-
-/** Android 16 shows Live Updates on the always-on display; older phones would only get an ongoing notification. */
-export const liveNextSupported = Platform.OS === 'ios' || (Platform.OS === 'android' && Number(Platform.Version) >= 36);
-/** On iPhone it is a Live Activity: no permission of its own to show or ask for. */
-const ios = Platform.OS === 'ios';
-
-/** «الصلاة القادمة على الشاشة الدائمة» (design §٤٤): one switch, off by default. */
-export function LiveNextCard() {
-  const { t } = useTranslation();
-  const [on, setOn] = useState(getLiveNext);
-  // Whether Android lets this app post Live Updates; re-read when coming back from the system page.
-  const [allowed, setAllowed] = useState(() => PrayerOverlay.liveUpdatesAllowed());
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'active') setAllowed(PrayerOverlay.liveUpdatesAllowed());
-    });
-    return () => sub.remove();
-  }, []);
-  if (!liveNextSupported) return null;
-  const change = (v: boolean) => {
-    setLiveNext(v);
-    setOn(v);
-    usePrayerStore.getState().refreshSoon(); // re-plan: the native side shows or removes it
-  };
-  return (
-    <View style={styles.card}>
-      <View style={styles.row}>
-        <View style={styles.flex}>
-          <AppText style={styles.label}>{t(ios ? 'live.nameIos' : 'live.name')}</AppText>
-          <AppText style={styles.hint}>{t(ios ? 'live.hintIos' : 'live.hint')}</AppText>
-        </View>
-        <Toggle value={on} onChange={change} label={t(ios ? 'live.nameIos' : 'live.name')} />
-      </View>
-      {on && !ios ? (
-        <>
-          <AppText style={styles.hint}>{allowed ? t('live.allowed') : t('live.notAllowed')}</AppText>
-          <Pressable accessibilityRole="button" onPress={() => PrayerOverlay.openLiveSettings()} style={styles.chip}>
-            <AppText style={styles.chipText}>{t('live.open')}</AppText>
-          </Pressable>
-          <AppText style={styles.hint}>{t('live.samsung')}</AppText>
-        </>
-      ) : null}
     </View>
   );
 }

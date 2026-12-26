@@ -1,13 +1,15 @@
 # Hadith library (M13b, D123–D125)
 
-**Source:** HadeethEnc.com (Rowwad Translation Center), API v1 — https://hadeethenc.com/api/v1 — used live from the app.
-**Terms (stated by HadeethEnc):** keep the text unmodified in meaning, credit HadeethEnc.com, no inappropriate ads next to it; storing the content
-for offline use in apps is allowed; the content must stay free. The app shows «المصدر: HadeethEnc.com — بلا تعديل» on every hadith screen.
+**Source:** HadeethEnc.com (Rowwad Translation Center): the downloads `HadeethEnc.com_ar-v1.9.0.xlsx` (2026-12-23) and
+`HadeethEnc.com_en-v1.25.0.xlsx`.
+**Terms (stated by HadeethEnc):** keep the text unmodified, credit HadeethEnc.com with the version, no inappropriate ads next to it; the
+content must stay free. The credit is on the sources screen only (owner, 2026-12-25); where their terms require it was not confirmed.
 
-**What is in the library:** only hadith whose `attribution` contains «متفق عليه» (agreed upon by al-Bukhari and Muslim). The bundled index
-(`heen/index.json`: ids, Arabic/English titles, topic categories) is built by `tools/build-hadeethenc-index.py` from the one-time download
-`tools/fetch-hadeethenc.py` makes; the hadith itself (text, grade, explanation, benefits, word meanings) is fetched when it opens and kept
-on the phone for 30 days (`src/features/hadith/heen.ts`).
+**What is in the library:** all 3,582 hadith of the Arabic file, 2,328 with English. Each keeps its own source and grade and shows them.
+Categories are the encyclopedia's own (`tools/fetch-hadeethenc-categories.mjs`); 8 uncategorised hadith and 4 English category names are
+placed by hand in `tools/hadith-categories.json`. `tools/build-hadeethenc-bundle.mjs` writes the `.heen` files and the index.
+**«حديث اليوم»:** never a hadith with a weak grade or about intimate matters (`d:1` in the index; the app is used by children too).
+
 **Removed (owner decisions D122–D124):** the full Bukhari/Muslim texts of M10 (fawazahmed0/hadith-api), the Nawawi 40 and the Ibn Rajab sharh of M13a.
 
 **Fixture:** while `heen/index.json` has `"fixture": true` it is a development stand-in (one hadith, placeholder topics). It must be replaced

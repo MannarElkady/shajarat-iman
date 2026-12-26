@@ -1,6 +1,6 @@
 /**
- * The hadith library index (M13b, D129): only hadith that HadeethEnc.com marks «متفق عليه» (agreed upon by al-Bukhari and Muslim).
- * Built from HadeethEnc's own downloads by tools/build-hadeethenc-bundle.py. `items` carry the titles (Arabic + English), the topic
+ * The hadith library index: every hadith of HadeethEnc.com's Arabic download, sorted by the encyclopedia's own classification.
+ * Built by tools/build-hadeethenc-bundle.mjs. `items` carry the titles (Arabic + English), each hadith's own source and grade, the
  * categories and the data file (`c`) that holds the hadith; the hadith itself is read from that file when it opens (see `heen.ts`).
  */
 import data from '../../../content/hadith/heen/index.json';
@@ -8,7 +8,8 @@ import data from '../../../content/hadith/heen/index.json';
 import { normalizeArabic } from './text';
 
 export type HeenCategory = { id: string; ar: string; en: string; parent: string | null };
-export type HeenItem = { id: string; ar: string; en: string; cats: string[]; c: number };
+/** `k`/`g` source and grade (`ke`/`ge` in English); `d`: never «حديث اليوم» (weak, or not for a child to meet unasked). */
+export type HeenItem = { id: string; ar: string; en: string; cats: string[]; c: number; k: string; g: string; ke?: string; ge?: string; d?: number };
 export type HeenMeta = { ar: { version: string; updated: string }; en: { version: string; updated: string }; source: string; chunk: number };
 
 export const META = data.meta as HeenMeta;
@@ -40,6 +41,12 @@ export function countOf(id: string): number {
   if (n === undefined) counts.set(id, (n = itemsOf(id).length));
   return n;
 }
+/** The category's parents, outermost first. */
+export function pathOf(id: string): HeenCategory[] {
+  const c = getCategory(id);
+  return c?.parent ? [...pathOf(c.parent), getCategory(c.parent)!] : [];
+}
+
 export const childrenOf = (id: string | null) => CATEGORIES.filter((c) => c.parent === id && countOf(c.id) > 0);
 
 // The titles without vowel marks, made on the first search and kept: typing then costs only the comparison.

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<samsung-appwidget-info xmlns:app="http://schemas.android.com/apk/res-auto"
+  app:initialLayoutSmall="@layout/widget_sam_line"
+  app:previewLayoutSmall="@layout/widget_sam_line_preview"
+  app:targetHost="6"
+  app:widgetSize="2" />

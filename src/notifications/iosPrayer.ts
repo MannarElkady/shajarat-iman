@@ -39,9 +39,15 @@ export function pickIos(entries: OverlayEntry[], free: number): IosPlan {
   return { chosen: chosen.sort((a, b) => a.atMs - b.atMs), keepAt: nearEnd ? nearEnd.atMs + 10 * 60_000 : null };
 }
 
-/** The sound file of one notification; false = silent. */
+/** The chosen chime; an iPhone plays only the app's own two. */
+const toneFile = (e: OverlayEntry) => (e.s.tone === 'tone' ? 'ios_tone.wav' : 'ios_reminder.wav');
+
+/** The sound file of one notification; false = silent. An iPhone cannot vibrate without a sound. */
 export function iosSound(e: OverlayEntry): string | false {
-  if (e.kind !== 'adhan') return e.kind === 'followup' && e.s.followSound === 'silent' ? false : 'ios_reminder.wav';
+  if (e.kind !== 'adhan') {
+    const choice = e.s.cardSound ?? (e.kind === 'followup' ? e.s.followSound : undefined);
+    return choice === 'silent' || choice === 'vibrate' ? false : toneFile(e);
+  }
   const sound = e.s.sound ?? 'full';
   if (sound === 'silent') return false;
   if (sound.startsWith('voice:')) return `ios_voice_${sound.slice(6)}.wav`;
@@ -54,6 +60,7 @@ export function soundFile(sound: string): string | null {
   if (sound === 'silent') return null;
   if (sound === 'short') return 'ios_adhan.wav';
   if (sound === 'tone') return 'ios_tone.wav';
+  if (sound === 'reminder') return 'ios_reminder.wav';
   return fullAdhanFile(sound);
 }
 
@@ -101,8 +108,8 @@ async function setButtons(chosen: OverlayEntry[]) {
   if (nafl) await Notifications.setNotificationCategoryAsync(NAFL_CATEGORY, [button('prayed', nafl.s.prayed), button('later', nafl.s.later)]);
 }
 
-/** A chime, or silence: an iPhone notification cannot vibrate without a sound. */
-const chime = (choice: string | undefined) => (choice === 'chime' ? 'ios_reminder.wav' : false);
+/** A chime, or silence, for the cards that are silent unless chosen. */
+const chime = (e: OverlayEntry, choice: string | undefined) => (choice === 'chime' ? toneFile(e) : false);
 
 /** What one entry says, how it sounds and what a tap does. */
 export function iosContent(e: OverlayEntry, ringing = false): Notifications.NotificationContentInput {
@@ -125,11 +132,11 @@ function content(e: OverlayEntry, ringing: boolean): Notifications.NotificationC
     const need = (JSON.parse(s.storyNeed || '[]') as { text: string }[])[0];
     return { title: need ? s.storyGateTitle : s.quranTitle, body: need ? need.text : s.quranBody, sound: 'ios_reminder.wav', data: { kind: 'link', id: e.id, url: need ? '/makeup' : '/tonight' } };
   }
-  if (e.kind === 'azkar') return { title: s.notifTitle, body: s.notifBody, sound: chime(s.azkarSound), data: { kind: 'link', id: e.id, url: `/azkar?time=${s.time}` } };
+  if (e.kind === 'azkar') return { title: s.notifTitle, body: s.notifBody, sound: chime(e, s.azkarSound), data: { kind: 'link', id: e.id, url: `/azkar?time=${s.time}` } };
   if (e.kind === 'friday') return { title: s.notifTitle, body: s.notifBody, sound: 'ios_reminder.wav', data: { kind: 'link', id: e.id, url: s.link.replace('shajaratiman:/', '') } };
   if (e.kind === 'tasbeeh') return { title: s.text, sound: false, interruptionLevel: 'passive' };
   const data = { kind: 'prayer', date: e.date, prayer: e.prayer, prayedStatus: e.prayedStatus };
-  if (e.kind === 'nafl') return { title: s.notifTitle, body: s.notifBody, sound: chime(s.naflSound), categoryIdentifier: NAFL_CATEGORY, data };
+  if (e.kind === 'nafl') return { title: s.notifTitle, body: s.notifBody, sound: chime(e, s.naflSound), categoryIdentifier: NAFL_CATEGORY, data };
   return {
     title: s.notifTitle,
     body: s.notifBody,

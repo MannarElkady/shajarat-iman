@@ -66,6 +66,14 @@
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_line_info" />
     </receiver>
+    <!-- Samsung's lock screen (One UI 9): its own marks beside Android's. Other launchers do not list it. -->
+    <receiver android:name="app.shajaratiman.prayeroverlay.LockLineWidget" android:exported="true" android:label="@string/widget_lockline_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sam_line_info" />
+      <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/widget_sam_line_oneui" />
+    </receiver>
     <receiver android:name="app.shajaratiman.prayeroverlay.WidgetTick" android:exported="false" />
   </application>
 </manifest>

@@ -11,8 +11,10 @@ import { firstMissed } from '@/features/habit/makeup';
 import { getSetting, setSetting } from '@/db/settingsRepo';
 import { TodayCard } from '@/ui/components/TodayCard';
 import { TAB_BAR_HEIGHT, useTodaySides } from '@/ui/components/todayLayout';
-import { answerQuestion, isOddNight, missedFastDays, pendingQuestion, ramadanDays, ramadanState, tonightNumber } from '@/features/ramadan/ramadan';
-import { getFasts, getFastsMadeUp, loadRamadanCtx, saveRamadanYears, setFast, setFastsMadeUp } from '@/features/ramadan/ramadanRepo';
+import { forTheMonth, openSpell } from '@/features/ramadan/owed';
+import { endSpell, fasted as recordFasted, loadFastLog, loadSummary, reviewedYear } from '@/features/ramadan/owedRepo';
+import { answerQuestion, isOddNight, next as nextDay, pendingQuestion, ramadanState, tonightNumber } from '@/features/ramadan/ramadan';
+import { getFasts, loadRamadanCtx, saveRamadanYears } from '@/features/ramadan/ramadanRepo';
 import { pausePeriods } from '@/features/habit/pause';
 import { RamadanSky } from '@/ui/components/RamadanSky';
 import { nextInvitation } from '@/features/habit/invite';
@@ -47,6 +49,7 @@ import { ExcusedIcon, GearIcon } from '@/ui/components/Icons';
 import { EXCUSED_ROSE, ExcusedSheet } from '@/ui/components/ExcusedSheet';
 import { RoseGlow } from '@/ui/components/RoseGlow';
 import { showsExcused } from '@/features/profile/gender';
+import { FastSheet } from '@/ui/components/FastSheet';
 import { InvitationFlow } from '@/ui/components/InvitationFlow';
 import { LivingTree } from '@/ui/components/LivingTree';
 import { MemoryCard } from '@/ui/components/MemoryCard';
@@ -375,13 +378,37 @@ export default function TodayScreen() {
   const ram = ramadanState(dayKey, ramCtx);
   const afterMaghrib = !!day && now >= day.maghrib;
   const ramQuestion = pendingQuestion(dayKey, afterMaghrib, ramCtx);
-  const fastDue = ram.phase === 'ramadan' && !fasts.includes(dayKey) && !!day && now >= day.asr && !paused;
+  // What is owed is worked out from the record each time it changes (`fastTick`).
+  const [fastTick, setFastTick] = useState(0);
+  const [fastSheet, setFastSheet] = useState<string[] | null>(null);
+  const [fastSkip, setFastSkip] = useState(() => getSetting<string>('fastSkip', ''));
+  const fasting = useMemo(
+    () => ({ sum: loadSummary(dayKey, ramCtx), log: loadFastLog() }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dayKey, ramCtx, fastTick, paused, fasts],
+  );
+  const fastChanged = () => {
+    setFasts(getFasts());
+    setFastTick((n) => n + 1);
+    usePrayerStore.getState().refreshSoon();
+  };
+  const month = fasting.sum.years[0];
+  const todayFast = month?.days.find((d) => d.date === dayKey);
+  const yesterday = nextDay(dayKey, -1);
+  const yesterdayFast = month?.days.find((d) => d.date === yesterday);
+  const spell = openSpell(dayKey, fasting.log, ramCtx);
+  const spellDue = !!spell && !forTheMonth(spell.spell.reason) && !paused && !fasts.includes(dayKey);
+  const fastDue = ram.phase === 'ramadan' && todayFast?.status === null && !!day && now >= day.asr;
+  const yesterdayDue = !fastDue && !paused && yesterdayFast?.status === null && fastSkip !== yesterday;
   const iftarDue = ram.phase === 'ramadan' && !!day && now >= day.maghrib - 10 * 60_000 && now <= day.maghrib + 30 * 60_000;
   const eidDue = ram.phase === 'eid' && !!day && now >= day.fajr && now <= day.dhuhr;
-  // Make-up fasts: Ramadan days spent in a pause and not fasted, offered after Ramadan (no pressure, no loss).
-  const [madeUp, setMadeUp] = useState(getFastsMadeUp);
-  const fastsLeft = ram.phase !== 'none' ? 0 : Math.max(0, missedFastDays(ramadanDays(dayKey, ramCtx), pausePeriods(), fasts).length - madeUp);
-  const fastQadaDue = fastsLeft > 0 && !paused;
+  // After the month: the days never answered (once, and only for someone who answered some), then what is owed.
+  const [reviewSeen, setReviewSeen] = useState(() => getSetting<string>('fastReviewSeen', ''));
+  const unanswered = month?.days.filter((d) => d.status === null).length ?? 0;
+  const lastDay = month?.days[month.days.length - 1]?.date ?? '';
+  const reviewDue =
+    ram.phase !== 'ramadan' && unanswered > 0 && unanswered < (month?.days.length ?? 0) && lastDay >= nextDay(dayKey, -10) && reviewedYear() !== month?.year && reviewSeen !== dayKey;
+  const owedDue = ram.phase !== 'ramadan' && fasting.sum.qada + fasting.sum.fidya > 0;
   const nightNo = ram.phase === 'ramadan' ? tonightNumber(ram.day, afterMaghrib) : 0;
   const answerRamadan = (seen: boolean) => {
     if (!ramQuestion) return;
@@ -402,8 +429,11 @@ export default function TodayScreen() {
     ramadanAsk: !!ramQuestion,
     iftar: iftarDue,
     eid: eidDue,
+    spell: spellDue,
     fast: fastDue,
-    fastQada: fastQadaDue,
+    fastYesterday: yesterdayDue,
+    fastReview: reviewDue,
+    fastQada: owedDue,
     weekly: !!week,
     invite: !!invitation,
     season: seasonDue,
@@ -514,34 +544,72 @@ export default function TodayScreen() {
         />
       ) : null}
 
-      {card === 'fastQada' ? (
+      {card === 'spell' && spell ? (
         <TodayCard
           picture="lantern"
-          title={t('ramadan.qadaTitle', { n: localizeDigits(fastsLeft, digits) })}
-          sub={t('ramadan.qadaSub')}
+          title={t('fasting.spellTitle', { n: localizeDigits(spell.day, digits) })}
+          sub={t('fasting.spellSub', { n: localizeDigits(spell.day, digits) })}
           one={{
-            label: t('ramadan.qadaDone'),
+            label: t('fasting.spellBack'),
             onPress: () => {
-              setFastsMadeUp(madeUp + 1);
-              setMadeUp(madeUp + 1);
+              endSpell(dayKey);
+              fastChanged();
             },
           }}
         />
       ) : null}
 
-      {card === 'fast' ? (
+      {card === 'fast' || card === 'fastYesterday' ? (
         <TodayCard
           picture="lantern"
-          hot
-          title={t('ramadan.fastTitle')}
-          sub={t('ramadan.fastSub')}
-          one={{
-            label: t('ramadan.fasted'),
-            onPress: () => {
-              setFast(dayKey, true);
-              setFasts(getFasts());
+          hot={card === 'fast'}
+          title={t(card === 'fast' ? 'ramadan.fastTitle' : 'fasting.yesterday')}
+          sub={card === 'fast' ? t('ramadan.fastSub') : t('fasting.yesterdaySub', { n: localizeDigits(yesterdayFast?.day ?? 0, digits) })}
+          onClose={
+            card === 'fast'
+              ? undefined
+              : () => {
+                  setSetting('fastSkip', yesterday);
+                  setFastSkip(yesterday);
+                }
+          }
+          acts={[
+            {
+              label: t('ramadan.fasted'),
+              onPress: () => {
+                recordFasted(card === 'fast' ? dayKey : yesterday);
+                fastChanged();
+              },
             },
+            { label: t('fasting.didNot'), onPress: () => setFastSheet([card === 'fast' ? dayKey : yesterday]) },
+          ]}
+          foot={card === 'fast' ? t('fasting.ate') : undefined}
+        />
+      ) : null}
+
+      {card === 'fastReview' ? (
+        <TodayCard
+          picture="lantern"
+          title={t('fasting.reviewCard')}
+          sub={t('fasting.reviewCardSub', { n: localizeDigits(unanswered, digits) })}
+          onPress={() => {
+            setSetting('fastReviewSeen', dayKey);
+            setReviewSeen(dayKey);
+            router.push('/fasting/review' as never);
           }}
+        />
+      ) : null}
+
+      {card === 'fastQada' ? (
+        <TodayCard
+          picture="lantern"
+          title={
+            fasting.sum.qada
+              ? t(fasting.sum.qada === 1 ? 'fasting.leftOne' : 'fasting.leftTitle', { n: localizeDigits(fasting.sum.qada, digits) })
+              : t('fasting.fidyaTitle', { n: localizeDigits(fasting.sum.fidya, digits) })
+          }
+          sub={t('fasting.leftSub')}
+          onPress={() => router.push('/fasting' as never)}
         />
       ) : null}
 
@@ -678,6 +746,15 @@ export default function TodayScreen() {
           {headerParts}
         </View>
       )}
+      <FastSheet
+        dates={fastSheet}
+        today={dayKey}
+        ctx={ramCtx}
+        onClose={() => setFastSheet(null)}
+        onSaved={fastChanged}
+        // One sheet closes before the next opens.
+        onExcused={() => setTimeout(() => setExcusedOpen(true), 350)}
+      />
       {excusedShown ? <ExcusedSheet visible={excusedOpen} onClose={() => setExcusedOpen(false)} /> : null}
       {side ? null : <TodayChips top={insets.top + 18 + 52} />}
       {week ? (

@@ -88,3 +88,6 @@ export function splitMatch(title: string, query: string): { before: string; matc
   const end = t.at[i + first.length - 1] + 1;
   return { before: title.slice(0, start), match: title.slice(start, end), after: title.slice(end) };
 }
+
+/** A source or grade as shown on a label: without the brackets HadeethEnc puts around the English ones, or the closing stop. */
+export const label = (s: string | undefined): string => (s ?? '').replace(/^\s*\[(.*?)\]/, '$1').replace(/[.،\s]+$/, '');

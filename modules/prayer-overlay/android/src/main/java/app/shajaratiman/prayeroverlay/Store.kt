@@ -29,6 +29,9 @@ data class Entry(
 ) {
   fun str(name: String): String = s.optString(name, "")
 
+  /** A sample shown from Settings: nothing pressed on it is recorded. */
+  val sample: Boolean get() = str("sample") == "1"
+
   /** The entry as JSON again: carried inside a notification's buttons, so they still work after the alarms are re-planned. */
   fun toJson(): JSONObject = JSONObject()
     .put("id", id)

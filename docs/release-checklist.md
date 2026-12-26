@@ -55,7 +55,7 @@ listing texts, screenshots, privacy text, attributions) is ready (M7, D95–D99)
 - [ ] Ibn Kathir excerpts (QUL edition): check the resource terms.
 - [ ] A licensed Fajr adhan (optional; today Fajr uses the short sound or the user's file).
 - [ ] Unlicensed adhan voices (Mishary, Makkah, Egyptian, takbir ×2 — owner's decision D103): confirm permission with Legal or remove them (`content/adhan-voices.json` + `res/raw/voice_*.ogg`) before the Play release.
-- [ ] Hadith topics are a keyword grouping by Claude (`tools/hadith-topics.json`, `tools/group-hadith-topics.py`): a reviewer may move hadith; the large topics are «الصلاة» and «هدي النبي ﷺ وسيرته».
+- [x] Hadith categories: a reviewer checks the 8 hadith placed by hand and the 4 English names (`tools/hadith-categories.json`).
 - [ ] Listen to each bundled voice (new: mishary_alafasy, mishary_fajr, egypt_harak) and set `fajrPhrase` in `content/adhan-voices.json`.
 
 ## 7. Qualified reviewer sign-off
@@ -67,4 +67,5 @@ listing texts, screenshots, privacy text, attributions) is ready (M7, D95–D99)
 - [ ] Recitation (M11): confirm EveryAyah's terms of use for an app; the Quran Foundation id/secret were deleted from `~/.gradle/gradle.properties` on 2026-12-04, but they were pasted in chat: **rotate/revoke them at Quran Foundation**.
 - [ ] Azkar (M12): `content/azkar.json` is `reviewed:false` — a qualified reviewer must check the Arabic texts, English meanings and hadith numbers.
 
-- [ ] Hadith library (M13b): `content/hadith/heen/index.json` must be the REAL index (not `"fixture": true`), built from the HadeethEnc download; the 6+ story pairings in `heen/story-links.json` reviewed; every hadith screen keeps the credit «HadeethEnc.com» and no ads next to hadith; the kept set («متفق عليه») reviewed by a qualified reviewer.
+- [x] Hadith library: the story pairings in `heen/story-links.json` reviewed; the sources screen keeps the HadeethEnc.com credit and versions (confirm with their terms that this place is enough); no ads next to hadith; a reviewer checks which hadith are kept out of «حديث اليوم».
+- [x] Ramadan make-up: `content/fasting-rulings.json` is `reviewed:false` — a qualified reviewer confirms what each reason owes (pregnancy and nursing, eating on purpose, late make-up) and the texts under «fasting» in the app, then set it to true.

@@ -5,7 +5,8 @@
 import { Directory } from 'expo-file-system';
 import { widgetsDirectory } from 'expo-widgets';
 
-import { getLiveNext, LIVE_LEAD_MS } from '@/notifications/liveNext';
+import { getCardPrefs } from '@/features/prayer/cardPrefsRepo';
+import { getLiveNext } from '@/notifications/liveNext';
 
 import { fileName, painted, saveSizes, themed } from './iosArt';
 import { nextPrayerActivity, widgets, type Drawn } from './iosLayouts';
@@ -97,8 +98,9 @@ async function live(data: WidgetData, now: number, used: Set<string>) {
   try {
     const running = nextPrayerActivity.getInstances();
     const found = getLiveNext() ? iosLive(data, now) : null;
-    // Same window as Android. An iPhone can only start it while the app is open.
-    const next = found && found.toMs - now <= LIVE_LEAD_MS ? found : null;
+    // Same window and prayers as Android. An iPhone can only start it while the app is open.
+    const { live: choice } = getCardPrefs();
+    const next = found && found.toMs - now <= choice.leadMin * 60_000 && choice.prayers.includes(found.prayer) ? found : null;
     if (!next) {
       await Promise.all(running.map((a) => a.end('immediate')));
       return;

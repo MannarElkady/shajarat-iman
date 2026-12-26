@@ -6,7 +6,7 @@ import org.json.JSONArray
 /** Recording answers from the overlay or the notification (the only fard recording path, D26). */
 object Answers {
   fun record(c: Context, e: Entry, status: String, source: String) {
-    if (Store.isLogged(c, e.key)) {
+    if (e.sample || Store.isLogged(c, e.key)) {
       // The first final answer wins, but the button still closes what it was pressed on.
       Fallback.cancel(c, e)
       return
@@ -17,10 +17,13 @@ object Answers {
     Widgets.updateAll(c) // the ✓ shows on the home screen at once
   }
 
-  fun sunnah(c: Context, e: Entry, sunnahKey: String) = Store.pushSunnah(c, e.date, sunnahKey)
+  fun sunnah(c: Context, e: Entry, sunnahKey: String) {
+    if (!e.sample) Store.pushSunnah(c, e.date, sunnahKey)
+  }
 
   /** «تراجع» within 5 s: drop the queued answer (and its sunnah) and restore the alarms. */
   fun undo(c: Context, e: Entry, sunnahKeys: List<String>) {
+    if (e.sample) return
     Store.removeAnswer(c, e.date, e.prayer)
     sunnahKeys.forEach { Store.removeAnswer(c, e.date, it) }
     Store.unmarkLogged(c, e.key)

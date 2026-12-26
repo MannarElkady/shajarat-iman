@@ -16,10 +16,12 @@ type Props = {
   ry?: number;
   cy?: number;
   stars?: boolean;
+  /** Widest the column may be on a phone on its side. */
+  maxWidth?: number;
 };
 
 /** The onboarding ground: a soft radial glow over the night gradient (D-Onb / D-Intro mockups). */
-export function GlowBackground({ children, glow = '120,220,170', glowOpacity = 0.16, rx = 80, ry = 40, cy = 30, stars }: Props) {
+export function GlowBackground({ children, glow = '120,220,170', glowOpacity = 0.16, rx = 80, ry = 40, cy = 30, stars, maxWidth }: Props) {
   // A phone on its side is too short for these screens: they scroll, in one column.
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -58,7 +60,7 @@ export function GlowBackground({ children, glow = '120,220,170', glowOpacity = 0
       )}
       {width > height ? (
         <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: sides }]}>
-          <View style={styles.column}>{children}</View>
+          <View style={[styles.column, maxWidth ? { maxWidth } : null]}>{children}</View>
         </ScrollView>
       ) : (
         children

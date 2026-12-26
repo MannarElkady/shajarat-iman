@@ -19,6 +19,7 @@ import migrations from '@/db/migrations/migrations';
 import { registerKeepPlanning } from '@/background/keepPlanning';
 import { reloadApp, syncDirection } from '@/lib/direction';
 import { PAUSE_ASK_END } from '@/features/habit/pauseAsk';
+import { FAST_ASK_YES } from '@/notifications/fastAsk';
 import { ingestAnswers } from '@/features/prayer/log';
 import { iosAnswer } from '@/notifications/iosPrayer';
 import { useAppStore } from '@/state/appStore';
@@ -154,6 +155,8 @@ function AppShell() {
       }, 0);
     }
     if (kind === 'fast') router.push('/calendar' as never);
+    // «هل عدت إلى الصيام؟»: «نعم» ends the days; a tap opens Today.
+    if (kind === 'fast-ask' && lastResponse?.actionIdentifier === FAST_ASK_YES) router.push('/fast-back' as never);
     if (kind === 'jumuah') router.push({ pathname: '/mushaf/[surah]', params: { surah: '18' } });
     // «حديث اليوم» on iOS (D172) and the iPhone's gentle notifications: their page, without their card over it.
     if (kind === 'hadith' || kind === 'link') {

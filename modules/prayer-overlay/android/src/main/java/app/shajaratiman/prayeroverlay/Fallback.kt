@@ -17,6 +17,7 @@ import androidx.core.app.NotificationManagerCompat
  */
 object Fallback {
   const val CHANNEL = "prayer_cards"
+  private const val QUIET_CHANNEL = "prayer_cards_quiet"
   const val ACTION = "app.shajaratiman.prayeroverlay.ANSWER"
   const val EXTRA_ID = "entryId"
   const val EXTRA_STATUS = "status"
@@ -76,6 +77,7 @@ object Fallback {
       .setColor(rgbaRaw("#F0CF85"))
       .setLargeIcon(Medallion.bitmap(c, Medallion.artFor("azkar", e.str("time"))))
       .setCategory(NotificationCompat.CATEGORY_REMINDER)
+      .setSilent(e.str("show") == "notification")
       .setAutoCancel(true)
       .setContentIntent(open)
     if (left > 0) b.setTimeoutAfter(left)
@@ -89,8 +91,9 @@ object Fallback {
    */
   fun postGentle(c: Context, e: Entry) {
     val nm = c.getSystemService(NotificationManager::class.java)
-    val excused = e.kind == "excused"
-    val channel = if (excused) "pause_question" else "daily_hadith"
+    // The two daily questions («أيام العذر», «هل عدت إلى الصيام؟») are quiet and answer with yes and no.
+    val excused = e.kind == "excused" || e.kind == "fastback"
+    val channel = if (e.kind == "fastback") "fast_question" else if (excused) "pause_question" else "daily_hadith"
     nm.createNotificationChannel(
       NotificationChannel(channel, e.str("channelName").ifEmpty { channel }, if (excused) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT),
     )
@@ -109,7 +112,7 @@ object Fallback {
       .setContentTitle(e.str("notifTitle"))
       .setContentText(e.str("notifBody"))
       .setStyle(NotificationCompat.BigTextStyle().bigText(e.str("notifBody")))
-      .setColor(rgbaRaw(if (excused) "#F4B6A8" else "#F0CF85"))
+      .setColor(rgbaRaw(if (e.kind == "excused") "#F4B6A8" else "#F0CF85"))
       .setLargeIcon(Medallion.bitmap(c, Medallion.artFor(e.kind)))
       .setCategory(NotificationCompat.CATEGORY_REMINDER)
       .setSilent(true)
@@ -161,10 +164,15 @@ object Fallback {
     val lang = android.content.res.Resources.getSystem().configuration.locales[0].language
     fun say(key: String) = e.str("${key}_$lang").ifEmpty { e.str("${key}_${if (e.rtl) "ar" else "en"}") }
     // «أقل من ٢٠ دقيقة»: true until the next step, even if the phone delays that alarm.
-    val step = LIVE_STEPS.last { left <= it * 60_000L || it == LIVE_STEPS.first() }
-    LIVE_STEPS.firstOrNull { it < step }?.let { Scheduler.fireAt(c, e.id, e.windowEndMs - it * 60_000L) }
-    val (icon, hex) = LIVE_LOOK[e.prayer] ?: Pair(R.drawable.ic_live_tree, "#F0CF85")
-    val color = rgbaRaw(hex)
+    val steps = liveSteps(e)
+    val lead = steps.first()
+    val step = steps.last { left <= it * 60_000L || it == lead }
+    steps.firstOrNull { it < step }?.let { Scheduler.fireAt(c, e.id, e.windowEndMs - it * 60_000L) }
+    val look = LIVE_LOOK[e.prayer] ?: Look(R.drawable.ic_live_tree, "#6B5B1F", "#F0CF85")
+    // Samsung draws the sign white on this colour, so it is deep. The line inside is pale on a dark phone.
+    val color = rgbaRaw(look.deep)
+    val night = c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    val line = if (night) rgbaRaw(look.pale) else color
     val nm = c.getSystemService(NotificationManager::class.java)
     nm.createNotificationChannel(
       NotificationChannel(LIVE_CHANNEL, say("channelName").ifEmpty { "Next prayer" }, NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -175,16 +183,16 @@ object Fallback {
     )
     val launch = c.packageManager.getLaunchIntentForPackage(c.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val b = NotificationCompat.Builder(c, LIVE_CHANNEL)
-      .setSmallIcon(icon)
+      .setSmallIcon(look.icon)
       .setContentTitle(say("title"))
       .setContentText(say("left$step"))
       .setColor(color)
-      // Opened: a leaf on the last half hour, in three parts of ten minutes.
+      // Opened: a leaf on the time left, in three equal parts.
       .setStyle(
         NotificationCompat.ProgressStyle()
-          .setProgressSegments(List(3) { NotificationCompat.ProgressStyle.Segment(10).setColor(color) })
+          .setProgressSegments(List(3) { NotificationCompat.ProgressStyle.Segment(lead / 3).setColor(line) })
           .setProgressTrackerIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(leafBadge(c, color)))
-          .setProgress((LIVE_STEPS.first() - (left / 60_000L).toInt()).coerceIn(0, LIVE_STEPS.first())),
+          .setProgress((lead - (left / 60_000L).toInt()).coerceIn(0, lead)),
       )
       .setCategory(NotificationCompat.CATEGORY_REMINDER)
       .setOngoing(true)
@@ -209,40 +217,44 @@ object Fallback {
     }
   }
 
-  /** The leaf on a disc of the prayer's colour with a dark edge: clear on a light card and on a dark one. */
+  /** A white leaf on a disc of the prayer's deep colour, as Samsung draws the sign. */
   private fun leafBadge(c: Context, color: Int): android.graphics.Bitmap {
     val size = 96
     val out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(out)
-    val dark = rgbaRaw("#10201B")
     val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    p.color = dark
-    canvas.drawCircle(48f, 48f, 48f, p)
     p.color = color
-    canvas.drawCircle(48f, 48f, 43f, p)
+    canvas.drawCircle(48f, 48f, 48f, p)
     androidx.core.content.ContextCompat.getDrawable(c, R.drawable.ic_live_leaf)?.mutate()?.apply {
-      setTint(dark)
+      setTint(android.graphics.Color.WHITE)
       setBounds(20, 20, 76, 76)
       draw(canvas)
     }
     return out
   }
 
-  /** Minutes before the prayer at which the second line changes. */
-  private val LIVE_STEPS = listOf(30, 20, 10, 5)
+  /** Minutes before the prayer at which the second line changes: the chosen time first (`liveSteps` in liveNext.ts). */
+  private fun liveSteps(e: Entry): List<Int> {
+    val lead = e.str("leadMin").toIntOrNull() ?: 30
+    return listOf(lead) + listOf(45, 30, 20, 10, 5).filter { it < lead }
+  }
 
-  /** Each prayer's sign and the colour of its sky. */
+  private class Look(val icon: Int, val deep: String, val pale: String)
+
+  /** Each prayer's sign and the colour of its sky: deep behind the white sign, pale for a line on a dark ground. */
   private val LIVE_LOOK = mapOf(
-    "fajr" to Pair(R.drawable.ic_live_fajr, "#B9C4F5"),
-    "dhuhr" to Pair(R.drawable.ic_live_dhuhr, "#F7DE9A"),
-    "asr" to Pair(R.drawable.ic_live_asr, "#F2B978"),
-    "maghrib" to Pair(R.drawable.ic_live_maghrib, "#F4B6A8"),
-    "isha" to Pair(R.drawable.ic_live_isha, "#9FC3F0"),
+    "fajr" to Look(R.drawable.ic_live_fajr, "#4F5FB0", "#B9C4F5"),
+    "dhuhr" to Look(R.drawable.ic_live_dhuhr, "#8A6418", "#F7DE9A"),
+    "asr" to Look(R.drawable.ic_live_asr, "#A85A1C", "#F2B978"),
+    "maghrib" to Look(R.drawable.ic_live_maghrib, "#A8483A", "#F4B6A8"),
+    "isha" to Look(R.drawable.ic_live_isha, "#2F5F96", "#9FC3F0"),
   )
 
   /** The person swiped it away: its next step must not bring it back. */
   fun liveDismissed(c: Context, e: Entry): Boolean {
-    if (!Scheduler.canExact(c) || System.currentTimeMillis() - e.atMs < 9.5 * 60_000L) return false // the first showing, perhaps late
+    // Before its second step this is the first showing, perhaps late.
+    val second = liveSteps(e).getOrNull(1) ?: return false
+    if (!Scheduler.canExact(c) || System.currentTimeMillis() < e.windowEndMs - second * 60_000L - 30_000L) return false
     return c.getSystemService(NotificationManager::class.java).activeNotifications.none { it.id == LIVE_ID }
   }
 
@@ -293,6 +305,19 @@ object Fallback {
     )
   }
 
+  /** Pops up like the prayer channel, without a sound or vibration of its own. */
+  private fun quietChannel(c: Context, e: Entry): String {
+    val nm = c.getSystemService(NotificationManager::class.java)
+    nm.createNotificationChannel(
+      NotificationChannel(QUIET_CHANNEL, e.str("quietChannel").ifEmpty { "Quiet cards" }, NotificationManager.IMPORTANCE_HIGH).apply {
+        setSound(null, null)
+        enableVibration(false)
+        lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+      },
+    )
+    return QUIET_CHANNEL
+  }
+
   private fun notifId(e: Entry) = e.key.hashCode()
 
   private fun action(c: Context, e: Entry, status: String): PendingIntent {
@@ -310,7 +335,10 @@ object Fallback {
     }
     // The plain adhan notification: «سأصلي الآن» (stops the adhan, records nothing) and «سأصلي لاحقًا»; the other kinds keep «✓ صليت» (D151).
     val plainAdhan = e.kind == "adhan" && !e.isComeback(c)
-    val b = NotificationCompat.Builder(c, CHANNEL)
+    // With «notification only» the app plays the chosen sound itself; a silent or vibrating card stays so here too.
+    val quiet = e.str("show") == "notification" || e.str("cardSound") == "silent" || e.str("cardSound") == "vibrate"
+    val channel = if (quiet) quietChannel(c, e) else CHANNEL
+    val b = NotificationCompat.Builder(c, channel)
       .setSmallIcon(c.applicationInfo.icon)
       .setContentTitle(e.str(if (e.kind == "adhan" && e.isComeback(c)) "comebackNotifTitle" else "notifTitle"))
       .setContentText(e.str(if (e.kind == "adhan" && e.isComeback(c)) "comebackNotifBody" else "notifBody"))

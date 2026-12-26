@@ -149,8 +149,7 @@
               "description": "رمز الشجرة والصلاة القادمة · The tree and the next prayer",
               "ios": {
                 "supportedFamilies": [
-                  "systemSmall",
-                  "accessoryRectangular"
+                  "systemSmall"
                 ],
                 "contentMarginsDisabled": true
               },

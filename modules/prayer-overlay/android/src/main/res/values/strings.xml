@@ -13,4 +13,8 @@
   <string name="widget_skynow_label">Today\'s sky</string>
   <string name="widget_skynow_desc">The sky of this hour with the tree and the countdown</string>
   <string name="widget_loading">Shajarat al-Iman</string>
+  <string name="widget_lockline_label">Lock screen · next prayer</string>
+  <string name="widget_lockline_desc">The next prayer and the minutes left</string>
+  <string name="widget_sample_next">Maghrib 5:02</string>
+  <string name="widget_sample_in">in 18 min</string>
 </resources>

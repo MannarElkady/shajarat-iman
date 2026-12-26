@@ -11,4 +11,4 @@
   android:initialLayout="@layout/widget_mytree"
   android:previewImage="@drawable/widget_preview_mytree"
   android:description="@string/widget_mytree_desc"
-  android:widgetCategory="home_screen|keyguard" />
+  android:widgetCategory="home_screen" />

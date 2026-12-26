@@ -215,22 +215,36 @@ object Sounds {
   /** Settings ▶ / ■ (D-AdhanSound): told when a preview starts (true) and ends (false). Set by the module. */
   @Volatile var onPreviewChange: ((Boolean) -> Unit)? = null
 
-  /** The ~3 s reminder chime (D46), never over the adhan; vibration only when sound is not allowed. */
-  fun chime(c: Context, onSilent: Boolean) {
+  /**
+   * The ~3 s reminder chime (D46), never over the adhan; vibration only when sound is not allowed. `tone` is one of the
+   * app's two, `path` the person's own file (which plays at most 10 s), `volume` a part of the phone's level.
+   */
+  fun chime(c: Context, onSilent: Boolean, tone: String = "reminder", path: String = "", volume: Float = 1f) {
     if (AdhanPlaybackService.playing) return
     if (!AudioRules.mayPlay(c, onSilent)) {
       AudioRules.vibrate(c)
       return
     }
-    val uri = AudioRules.source(c, "reminder", null) ?: return
+    // A file that is gone (another phone, after a restore) falls back to the app's own chime.
+    val uri = AudioRules.source(c, tone.ifEmpty { "reminder" }, path) ?: AudioRules.source(c, "reminder", null) ?: return
     runCatching {
       MediaPlayer().apply {
         setAudioAttributes(AudioRules.attributes(onSilent, forAlarm = false))
         setDataSource(c, uri)
         setOnCompletionListener { it.release() }
+        setVolume(volume, volume)
         prepare()
         start()
+        if (path.isNotEmpty()) main.postDelayed({ runCatching { if (isPlaying) stop(); release() } }, 10_000)
       }
+    }
+  }
+
+  /** The card's sound as chosen in Settings: «chime», «vibrate» or «silent». */
+  fun card(c: Context, e: Entry, choice: String) {
+    when (choice) {
+      "chime" -> chime(c, e.str("onSilent") == "1", e.str("tone"), e.str("tonePath"), AudioRules.gain(e.str("chimeVolume")))
+      "vibrate" -> AudioRules.vibrate(c)
     }
   }
 

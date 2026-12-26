@@ -14,6 +14,7 @@ import { useHabitStore } from '@/state/habitStore';
 import { getMute } from '@/features/mute/plan';
 import { getDailyHadith } from '@/features/hadith/dailySettings';
 import { formatHM } from '@/notifications/cards';
+import { missing, usePermissions } from '@/features/permissions/usePermissions';
 import { getSetting } from '@/db/settingsRepo';
 import { getTravel } from '@/features/location/travel';
 import { usePrayerStore } from '@/state/prayerStore';
@@ -21,10 +22,14 @@ import { AppText } from '@/ui/components/AppText';
 import {
   BeadsIcon,
   BellIcon,
+  BookIcon,
+  CheckIcon,
+  PhoneIcon,
   BoxIcon,
   ForwardIcon,
   GlobeIcon,
   HadithIcon,
+  LanternIcon,
   LeafIcon,
   ManIcon,
   MoonIcon,
@@ -68,6 +73,8 @@ export default function SettingsScreen() {
   const [daily, setDaily] = useState(getDailyHadith);
   const [dailyOpen, setDailyOpen] = useState(false);
   const backupAt = getSetting<number | null>('backupLast', null);
+  // A small mark when something the adhan needs is off.
+  const permissionOff = missing(usePermissions().list).length > 0;
   const options: { key: Language; label: string }[] = [
     { key: 'ar', label: t('settings.languageAr') },
     { key: 'en', label: t('settings.languageEn') },
@@ -171,6 +178,27 @@ export default function SettingsScreen() {
             )}
           </SettingsCard>
 
+          <SectionLabel>{t('settings.groupCards')}</SectionLabel>
+          <SettingsCard>
+            <SettingsRow minHeight={50} icon={icon(BookIcon)} label={t(Platform.OS === 'ios' ? 'settings.cardsIos' : 'settings.cards')} chevron onPress={() => router.push('/settings/cards')} />
+            <SettingsRow minHeight={50} icon={icon(PhoneIcon)} label={t(Platform.OS === 'ios' ? 'settings.lockScreenIos' : 'settings.lockScreen')} chevron onPress={() => router.push('/settings/lock-screen')} />
+            <SettingsRow
+              minHeight={50}
+              icon={icon(CheckIcon)}
+              label={t('settings.permissions')}
+              right={
+                permissionOff ? (
+                  <View style={styles.mark}>
+                    <AppText style={styles.markText}>{t('settings.permOff')}</AppText>
+                  </View>
+                ) : undefined
+              }
+              chevron
+              last
+              onPress={() => router.push('/settings/permissions')}
+            />
+          </SettingsCard>
+
           </Column>
           <Column side={side}>
           <SectionLabel>{t('settings.groupDhikr')}</SectionLabel>
@@ -183,9 +211,9 @@ export default function SettingsScreen() {
               label={t('dailyHadith.title')}
               value={daily.on ? formatHM(daily.time, language, digits) : t('dailyHadith.off')}
               chevron
-              last
               onPress={() => setDailyOpen(true)}
             />
+            <SettingsRow minHeight={50} icon={icon(LanternIcon)} label={t('fasting.row')} chevron last onPress={() => router.push('/fasting' as never)} />
           </SettingsCard>
 
           <SectionLabel>{t('settings.groupApp')}</SectionLabel>
@@ -270,6 +298,8 @@ const styles = makeStyles(() =>
     segOn: { backgroundColor: 'rgba(46,74,63,0.95)' },
     segText: { ...type.small, color: colors.textSubtle },
     segTextOn: { color: colors.text },
+    mark: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 12, borderWidth: 1, borderColor: lc('#F4B6A8') },
+    markText: { fontSize: 12.5, lineHeight: 19, color: lc('#F4B6A8') },
     foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 'auto', paddingTop: 8 },
     footer: { ...type.caption, color: colors.textFaint, textAlign: 'center' },
   }),

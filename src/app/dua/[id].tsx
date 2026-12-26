@@ -7,6 +7,7 @@ import { getOccasion, itemsOf } from '@/features/dua/occasions';
 import { duaKey } from '@/features/dua/saved';
 import { localizeDigits } from '@/lib/digits';
 import { pluralForm } from '@/lib/plural';
+import { label } from '@/features/hadith/text';
 import { useAppStore } from '@/state/appStore';
 import { AppText } from '@/ui/components/AppText';
 import { DuaCard } from '@/ui/components/DuaCard';
@@ -45,7 +46,7 @@ export default function OccasionScreen() {
                 saveKey={x.item.id}
                 tag={t('dua.hadithTag')}
                 text={(language === 'en' && x.item.en) || x.item.ar}
-                source={t('dua.hadithSource', { id: localizeDigits(Number(x.item.id), digits) })}
+                source={label((language === 'en' && x.item.ke) || x.item.k)}
                 onOpen={() => router.push(`/hadith/h/${x.item.id}` as Href)}
               />
             ),

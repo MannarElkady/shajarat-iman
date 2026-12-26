@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { childrenOf, countOf, getCategory, itemsOf } from '@/features/hadith/heenIndex';
+import { childrenOf, countOf, getCategory, itemsOf, pathOf } from '@/features/hadith/heenIndex';
 import { localizeDigits } from '@/lib/digits';
 import { useAppStore } from '@/state/appStore';
 import { AppText } from '@/ui/components/AppText';
@@ -13,7 +13,7 @@ import { ScreenBackground } from '@/ui/components/ScreenBackground';
 import { ScreenHeader } from '@/ui/components/SettingsList';
 import { colors, fonts, makeStyles } from '@/ui/theme';
 
-/** One topic: its sub-topics, then its hadith (titles). */
+/** One chapter: where it sits, its sub-chapters, then the hadith that are in none of them. */
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
@@ -22,7 +22,9 @@ export default function CategoryScreen() {
   const cat = getCategory(String(id));
   if (!cat) return <Redirect href={'/hadith' as Href} />;
   const subs = childrenOf(cat.id);
-  const own = itemsOf(cat.id).filter((i) => !subs.some((s) => itemsOf(s.id).some((x) => x.id === i.id)));
+  const inSubs = new Set(subs.flatMap((s) => itemsOf(s.id).map((i) => i.id)));
+  const own = itemsOf(cat.id).filter((i) => !inSubs.has(i.id));
+  const crumb = pathOf(cat.id).map((c) => (language === 'en' && c.en) || c.ar).join(' ‹ ');
   return (
     <ScreenBackground stars={false}>
       <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
@@ -33,6 +35,7 @@ export default function CategoryScreen() {
           contentContainerStyle={styles.list}
           ListHeaderComponent={
             <View style={styles.subs}>
+              {crumb ? <AppText style={styles.hint}>{crumb}</AppText> : null}
               {subs.map((s) => (
                 <Pressable key={s.id} accessibilityRole="link" onPress={() => router.push(`/hadith/c/${s.id}` as Href)} style={styles.card}>
                   <View style={styles.cardText}>

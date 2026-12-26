@@ -13,4 +13,8 @@
   <string name="widget_skynow_label">سماء اليوم</string>
   <string name="widget_skynow_desc">سماء الساعة والشجرة والعدّ</string>
   <string name="widget_loading">شجرة الإيمان</string>
+  <string name="widget_lockline_label">شاشة القفل · الصلاة القادمة</string>
+  <string name="widget_lockline_desc">الصلاة القادمة والباقي لها بالدقائق</string>
+  <string name="widget_sample_next">المغرب ٥:٠٢</string>
+  <string name="widget_sample_in">بعد ١٨ دقيقة</string>
 </resources>

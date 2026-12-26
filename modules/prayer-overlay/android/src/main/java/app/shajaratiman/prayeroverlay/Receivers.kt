@@ -44,7 +44,7 @@ class AlarmReceiver : BroadcastReceiver() {
     // The card is created even when the phone is locked: it waits behind the lock screen and is there
     // on unlock (owner, 2026-12-02). The notification shows on the lock screen meanwhile.
     fire(c, e, overlay = overlay)
-    if (overlay && locked) Fallback.post(c, e)
+    if (overlay && locked && e.str("show") != "notification") Fallback.post(c, e)
   }
 
   companion object {
@@ -56,25 +56,27 @@ class AlarmReceiver : BroadcastReceiver() {
       if (e.kind == "tasbeeh") return Overlay.whisper(c, e)
       val locked = c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
       // «أيام العذر» / «حديث اليوم» (D172): silent; the card, or the phone's notification with the same two buttons.
-      if (e.kind == "excused" || e.kind == "hadith") {
-        if (Settings.canDrawOverlays(c) && !Overlay.isPrayerShowing()) {
-          Overlay.show(c, e)
-          if (locked) Fallback.postGentle(c, e)
-        } else {
-          Fallback.postGentle(c, e)
-        }
+      // Set to «notification only» in Settings.
+      val quiet = e.str("show") == "notification"
+      val card = !quiet && Settings.canDrawOverlays(c) && !Overlay.isPrayerShowing()
+      if (e.kind == "excused" || e.kind == "hadith" || e.kind == "fastback") {
+        if (card) Overlay.show(c, e)
+        if (!card || locked) Fallback.postGentle(c, e)
+        if (card || quiet) Sounds.card(c, e, e.str("cardSound"))
         return
       }
-      if (Settings.canDrawOverlays(c) && !Overlay.isPrayerShowing()) {
-        Overlay.show(c, e)
-        when (e.s.optString("azkarSound")) {
-          "chime" -> Sounds.chime(c, false)
-          "vibrate" -> AudioRules.vibrate(c)
-        }
-        if (locked) Fallback.postAzkar(c, e)
-      } else {
-        Fallback.postAzkar(c, e) // no permission, or a prayer card is up: a normal notification that opens the in-app list
-      }
+      if (card) Overlay.show(c, e)
+      // Without the card (no permission, or a prayer card is up): a normal notification that opens the in-app list.
+      if (!card || locked) Fallback.postAzkar(c, e)
+      if (card || quiet) Sounds.card(c, e, e.str("cardSound").ifEmpty { e.str("azkarSound") })
+    }
+
+    /** The sound of a card saved before the common «cardSound» value (D101, D46). */
+    private fun savedSound(e: Entry) = when (e.kind) {
+      // Duha / Qiyam: silent by default (owner).
+      "nafl" -> e.str("naflSound").ifEmpty { "silent" }
+      "followup" -> e.str("followSound").ifEmpty { "chime" }
+      else -> "chime"
     }
 
     /** Show the card and play its sound. Shared with the dev preview so both follow the same rules. */
@@ -84,18 +86,11 @@ class AlarmReceiver : BroadcastReceiver() {
       val onSilent = e.s.optString("onSilent") == "1"
       val sound = e.s.optString("sound", "full")
       val adhanPlays = e.kind == "adhan" && sound != "silent" && AudioRules.mayPlay(c, onSilent)
-      if (overlay) Overlay.show(c, e, playing = adhanPlays) else Fallback.post(c, e)
+      if (overlay && e.str("show") != "notification") Overlay.show(c, e, playing = adhanPlays) else Fallback.post(c, e)
       when {
         adhanPlays -> AdhanPlaybackService.start(c, e)
         e.kind == "adhan" -> AudioRules.vibrate(c)
-        // Duha / Qiyam: silent by default (owner), or the short chime / a vibration when chosen.
-        e.kind == "nafl" && e.s.optString("naflSound") == "chime" -> Sounds.chime(c, onSilent)
-        e.kind == "nafl" && e.s.optString("naflSound") == "vibrate" -> AudioRules.vibrate(c)
-        e.kind == "nafl" -> {}
-        // The follow-up's own sound (D101): chime (default), vibrate or silent.
-        e.kind == "followup" && e.s.optString("followSound") == "vibrate" -> AudioRules.vibrate(c)
-        e.kind == "followup" && e.s.optString("followSound") == "silent" -> {}
-        else -> Sounds.chime(c, onSilent)
+        else -> Sounds.card(c, e, e.str("cardSound").ifEmpty { savedSound(e) })
       }
     }
   }

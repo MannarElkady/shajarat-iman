@@ -5,6 +5,7 @@ import type { OverlayEntry } from '../../modules/prayer-overlay';
 import type { DailyHadith } from '@/features/hadith/dailySettings';
 import { getHadith, type HeenRecord } from '@/features/hadith/heen';
 import { getCategory } from '@/features/hadith/heenIndex';
+import { label } from '@/features/hadith/text';
 import { hadithOfDay } from '@/features/hadith/today';
 import i18n from '@/i18n';
 import { dateOf, nextDaily } from './excusedAsk';
@@ -28,7 +29,7 @@ type Rec = Pick<HeenRecord, 'x' | 'k' | 'g' | 'en'>;
 
 /**
  * «حديث اليوم» over apps (D172, design §٥٤): the hadith word for word (HadeethEnc's own English when the app is in English and
- * it has one), its topic, «متفق عليه · صحيح · HadeethEnc.com», «اقرأ الشرح» (its page) and «حسنًا». Silent; nothing is
+ * it has one), its topic, its own source and grade, «اقرأ الشرح» (its page) and «حسنًا». Silent; nothing is
  * recorded and the tree never changes. It closes by itself three hours later. Pure.
  */
 export function dailyHadithEntries(plan: DailyHadithSlot[], recs: Record<string, Rec | null>, lang: 'ar' | 'en'): OverlayEntry[] {
@@ -55,7 +56,7 @@ export function dailyHadithEntries(plan: DailyHadithSlot[], recs: Record<string,
           eyebrow: cat ? (lang === 'en' ? cat.en : cat.ar) : t('dailyHadith.title'),
           title: t('dailyHadith.title'),
           text,
-          source: `${en ? en.k : r.k} · ${en ? en.g : r.g} · HadeethEnc.com`,
+          source: `${label(en ? en.k : r.k)} · ${label(en ? en.g : r.g)}`,
           note: t('dailyHadith.note'),
           read: t('dailyHadith.read'),
           ok: t('dailyHadith.ok'),
@@ -86,7 +87,7 @@ export async function scheduleDailyHadithNotifications(entries: OverlayEntry[], 
   for (const e of entries) {
     await Notifications.scheduleNotificationAsync({
       identifier: `${DAILY_HADITH_PREFIX}${e.date}`,
-      content: { title: e.s.notifTitle, body: e.s.notifBody, data: { kind: 'hadith', windowEndMs: e.windowEndMs, url: `/hadith/h/${e.s.link.split('/').pop()}` } },
+      content: { title: e.s.notifTitle, body: e.s.notifBody, ...(e.s.cardSound === 'chime' ? { sound: e.s.tone === 'tone' ? 'ios_tone.wav' : 'ios_reminder.wav' } : {}), data: { kind: 'hadith', windowEndMs: e.windowEndMs, url: `/hadith/h/${e.s.link.split('/').pop()}` } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: e.atMs, channelId: CHANNEL },
     });
   }

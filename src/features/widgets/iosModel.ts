@@ -6,6 +6,7 @@
  *
  * The widget extension reads left to right, so a right-to-left row is reversed here.
  */
+import type { Prayer } from '@/features/prayer/types';
 import { localDayKey } from '@/lib/dates';
 
 import type { WidgetData, WidgetDay, WidgetPrayer } from './widgetData';
@@ -24,9 +25,7 @@ export type Art =
   | { kind: 'branch'; width: number; states: Leaf[]; rtl: boolean }
   | { kind: 'sky'; phase: string; progress: number; states: Leaf[]; rtl: boolean }
   | { kind: 'arch'; index: number; look: 'on' | 'cur' | 'dim' }
-  | { kind: 'night' }
-  /** The lock screen's one-colour tree: a full leaf for each prayer prayed today. */
-  | { kind: 'mono'; filled: number };
+  | { kind: 'night' };
 
 /** [dark, light] */
 export type Tone = [string, string];
@@ -193,13 +192,6 @@ function lockLine(data: WidgetData, u: Kit, at: number): Node {
   );
 }
 
-/** Under the clock, beside the line: the tree in one colour. */
-function lockTree(data: WidgetData, u: Kit, at: number): Node {
-  const t = todayOf(data, at);
-  const filled = leaves(t?.states ?? null).filter((s) => s === 'on').length;
-  return u.stack([{ t: 'img', art: { kind: 'mono', filled }, w: 56, h: 56, label: leftLine(data, t) }], { fillW: true, fillH: true });
-}
-
 // ---------- the six ----------
 
 function build(name: IosWidgetName, data: WidgetData, at: number, all: P[]): Entry {
@@ -209,7 +201,7 @@ function build(name: IosWidgetName, data: WidgetData, at: number, all: P[]): Ent
   const t = todayOf(data, at);
   const missing = data.days.length ? data.labels.stale : data.labels.open;
   if (!a || ((name === 'DayTree' || name === 'Arches' || name === 'Branch') && !t)) {
-    return { atMs: at, bg: night, sys: emptyNode(u, missing), lock: name === 'Lantern' || name === 'MyTree' ? emptyNode(u, missing) : undefined };
+    return { atMs: at, bg: night, sys: emptyNode(u, missing), lock: name === 'Lantern' ? emptyNode(u, missing) : undefined };
   }
   const states = leaves(t?.states ?? null);
   const emblem = (width: number, magic: boolean): Node => ({ t: 'img', art: { kind: 'emblem', width, states, magic }, w: width, h: Math.round((width * 78) / 68) });
@@ -241,7 +233,7 @@ function build(name: IosWidgetName, data: WidgetData, at: number, all: P[]): Ent
       ],
       { align: 'center', pad: [9, 12, 8, 12], fillW: true, fillH: true },
     );
-    return { atMs: at, bg: night, sys: u.stack([emblem(70, true), words], { fillW: true, fillH: true }), lock: lockTree(data, u, at) };
+    return { atMs: at, bg: night, sys: u.stack([emblem(70, true), words], { fillW: true, fillH: true }) };
   }
 
   if (name === 'DayTree') {
@@ -359,7 +351,7 @@ const LIVE_LOOK: Record<string, [string, string]> = {
 };
 
 /** The Live Activity: the next prayer with its sign, its time and the countdown. */
-export function iosLive(data: WidgetData, now: number): { toMs: number; banner: Node; mark: Node; time: Node } | null {
+export function iosLive(data: WidgetData, now: number): { prayer: Prayer; toMs: number; banner: Node; mark: Node; time: Node } | null {
   const all = prayersOf(data);
   const a = around(all, now);
   if (!a) return null;
@@ -376,5 +368,5 @@ export function iosLive(data: WidgetData, now: number): { toMs: number; banner: 
     ],
     { gap: 10, fillW: true },
   );
-  return { toMs: a.next.atMs, banner, mark: sign(18), time: u.timer(a.next.atMs, 12, color) };
+  return { prayer: a.next.key.split('|')[1] as Prayer, toMs: a.next.atMs, banner, mark: sign(18), time: u.timer(a.next.atMs, 12, color) };
 }

@@ -107,7 +107,7 @@ function Card({ entry, onRead, onOpen, onClose }: Props) {
   const azkar = useAzkar(entry, onRead);
   const isAzkar = entry.kind === 'azkar';
   const hadith = entry.kind === 'hadith';
-  const icon = isAzkar ? (s.time === 'evening' ? 'moon' : 'sun') : hadith ? 'hadith' : 'lotus';
+  const icon = isAzkar ? (s.time === 'evening' ? 'moon' : 'sun') : hadith ? 'hadith' : entry.kind === 'fastback' ? 'lantern' : 'lotus';
   return (
     <CardFrame
       onRequestClose={onClose}

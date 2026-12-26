@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Samsung's lock screen, 2x1: white, no panel (the phone colours it like the clock). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent">
+<LinearLayout android:id="@+id/w_body" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center">
+  <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_widget_clock" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginStart="8dp">
+    <ImageView android:id="@+id/w_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" android:tint="#FFFFFF" />
+    <ImageView android:id="@+id/w_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" android:tint="#FFFFFF" />
+  </LinearLayout>
+</LinearLayout>
+<TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:visibility="gone" android:textColor="#FFFFFF" android:textSize="11sp" android:fontFamily="@font/plex_regular" android:text="@string/widget_loading" />
+</FrameLayout>

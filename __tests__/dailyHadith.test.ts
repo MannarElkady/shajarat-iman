@@ -1,8 +1,7 @@
 jest.mock('expo-notifications', () => ({}));
 jest.mock('@/features/hadith/heen', () => ({ getHadith: jest.fn() }));
 
-import { hadithOfDay } from '@/features/hadith/today';
-import { ITEMS } from '@/features/hadith/heenIndex';
+import { DAILY_ITEMS, hadithOfDay } from '@/features/hadith/today';
 import { initI18n } from '@/i18n';
 import { dailyHadithEntries, dailyHadithPlan } from '@/notifications/dailyHadith';
 
@@ -13,8 +12,7 @@ describe('«حديث اليوم» (D172)', () => {
   beforeAll(() => initI18n('ar'));
   it('is the same hadith for a date as the library picks (local date, UTC day number)', () => {
     const day = Math.floor(Date.UTC(2026, 11, 19) / 86_400_000);
-    expect(hadithOfDay('2026-12-19').id).toBe(ITEMS[day % ITEMS.length].id);
-    expect(hadithOfDay('2026-12-19').id).toBe('5396');
+    expect(hadithOfDay('2026-12-19').id).toBe(DAILY_ITEMS[day % DAILY_ITEMS.length].id);
   });
   it('plans the next 3 days at the chosen local time, starting today when the time is still ahead', () => {
     const plan = dailyHadithPlan(at('2026-12-19T08:00:00'), on, false);
@@ -38,7 +36,7 @@ describe('«حديث اليوم» (D172)', () => {
     const e = out[0];
     expect(e.kind).toBe('hadith');
     expect(e.s.text).toBe('نص الحديث');
-    expect(e.s.source).toBe('متفق عليه · صحيح · HadeethEnc.com');
+    expect(e.s.source).toBe('متفق عليه · صحيح');
     expect(e.s.link).toBe(`shajaratiman://hadith/h/${plan[0].id}`);
     expect(e.windowEndMs - e.atMs).toBe(3 * 3_600_000);
     expect(out.length).toBe(plan.filter((p) => p.id === plan[0].id).length);

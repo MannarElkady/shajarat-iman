@@ -5,7 +5,7 @@
 import type { OverlayEntry } from '../../../modules/prayer-overlay';
 
 /** Which one wins when two are open at once. */
-const ORDER = ['tasbeeh', 'excused', 'azkar', 'nafl', 'hadith'];
+const ORDER = ['tasbeeh', 'excused', 'fastback', 'azkar', 'nafl', 'hadith'];
 
 /** The whisper is up for a few seconds; the others until their window ends. */
 const endOf = (e: OverlayEntry) => (e.kind === 'tasbeeh' ? e.atMs + (Number(e.s.holdSec) || 10) * 1000 : e.windowEndMs);

@@ -232,6 +232,13 @@ object Arts {
     Op.P("M5 20.5h14", stroke = color, width = 1.6f),
   )
 
+  /** «هل عدت إلى الصيام؟»: the Ramadan lantern, the same lines as the app's icon (24×24). */
+  fun lantern(color: Int) = listOf(
+    Op.P("M12 2v3M8 5h8l-1.5 2.5h-5z", stroke = color, width = 1.6f),
+    Op.P("M7.5 7.5h9v9.5L12 21l-4.5-4z", stroke = color, width = 1.6f),
+    Op.P("M12 10v6", stroke = color, width = 1.6f),
+  )
+
   /** «حديث اليوم» (D172, §٥٤): the hadith book, the same lines as the app's icon (24×24). */
   fun hadith(color: Int) = listOf(
     Op.P("M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z", stroke = color, width = 1.6f),
@@ -334,6 +341,7 @@ object Medallion {
       kind == "followup" -> Arts.leafSmall(gold)
       kind == "excused" -> Arts.lotus(rgbaRaw("#F4B6A8"))
       kind == "hadith" -> Arts.hadith(gold)
+      kind == "fastback" -> Arts.lantern(gold)
       else -> Arts.speaker(gold)
     }
   }

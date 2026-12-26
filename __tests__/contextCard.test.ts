@@ -11,3 +11,12 @@ describe('Today context card (08: at most one)', () => {
     expect(pickContextCard({})).toBeNull();
   });
 });
+
+describe('the fasting cards', () => {
+  it('asks about today before a waiting prayer, and lets what is owed wait', () => {
+    expect(pickContextCard({ fast: true, qada: true })).toBe('fast');
+    expect(pickContextCard({ spell: true, qada: true })).toBe('spell');
+    expect(pickContextCard({ fastYesterday: true, qada: true })).toBe('qada');
+    expect(pickContextCard({ fastQada: true, season: true })).toBe('season');
+  });
+});

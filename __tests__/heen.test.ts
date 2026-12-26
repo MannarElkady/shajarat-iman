@@ -1,4 +1,5 @@
 import { childrenOf, countOf, getCategory, getItem, ITEMS, itemsOf, META, searchTitles } from '@/features/hadith/heenIndex';
+import { DAILY_ITEMS, hadithOfDay } from '@/features/hadith/today';
 
 // No Node typings in this project: the helpers the test needs, typed here.
 declare const __dirname: string;
@@ -8,26 +9,27 @@ const dir = `${__dirname}/../content/hadith/heen`;
 type Rec = { i: string; t: string; x: string; e: string; b: string[]; w: string[]; g: string; k: string; u: string; en?: { t: string; x: string } };
 const chunk = (n: number) => JSON.parse(readFileSync(`${dir}/h${n}.heen`, 'utf8')) as Rec[];
 
-describe('bundled hadith library (HadeethEnc, agreed upon)', () => {
+describe('bundled hadith library (HadeethEnc)', () => {
   it('keeps the source and version info HadeethEnc asks for', () => {
     expect(META.source).toBe('https://hadeethenc.com');
     expect(META.ar.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(META.en.version).toMatch(/^\d+\.\d+\.\d+$/);
   });
-  it('every item points to its data file and every record is agreed upon (متفق عليه)', () => {
-    expect(ITEMS.length).toBeGreaterThan(1000);
+  it('every item points to its data file, and each carries its own source and grade', () => {
+    expect(ITEMS.length).toBe(3582);
     const files = [...new Set(ITEMS.map((i) => i.c))];
     const seen = new Set<string>();
     for (const c of files) {
       expect(existsSync(`${dir}/h${c}.heen`)).toBe(true);
       for (const r of chunk(c)) {
-        expect(r.k).toContain('متفق عليه');
+        expect(r.k).toBeTruthy();
+        expect(r.g).toBeTruthy();
         expect(r.x.length).toBeGreaterThan(10);
         expect(r.u).toMatch(/^https:\/\/hadeethenc\.com\//);
         seen.add(r.i);
       }
     }
-    for (const i of ITEMS) expect(seen.has(i.id)).toBe(true);
+    for (const i of ITEMS) expect(seen.has(i.id) && i.k && i.g).toBeTruthy();
     expect(seen.size).toBe(ITEMS.length);
   });
   it('some hadith carry an English translation, shown only when present', () => {
@@ -57,6 +59,15 @@ describe('bundled hadith library (HadeethEnc, agreed upon)', () => {
       expect(units).toContain(unit);
       expect(getItem(id)).toBeDefined();
     }
+  });
+  it('never offers a weak narration or an intimate matter as «حديث اليوم»', () => {
+    const days = Array.from({ length: DAILY_ITEMS.length }, (_, i) => hadithOfDay(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10)));
+    expect(new Set(days.map((d) => d.id)).size).toBe(DAILY_ITEMS.length);
+    expect(days.filter((d) => d.d || /ضعيف|موضوع|منكر/.test(d.g) || /جماع|الزنا|حيض/.test(d.ar))).toEqual([]);
+    expect(DAILY_ITEMS.length).toBeGreaterThan(3000);
+  });
+  it('names HadeethEnc.com on no screen: only the sources page credits it', () => {
+    for (const lang of ['ar', 'en']) expect(readFileSync(`${__dirname}/../src/i18n/${lang}.json`, 'utf8')).not.toContain('HadeethEnc');
   });
   it('every hadith is in at least one topic and every topic has hadith', () => {
     expect(childrenOf(null).length).toBeGreaterThan(5);

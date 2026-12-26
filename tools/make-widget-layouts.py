@@ -183,10 +183,6 @@ layout('widget_lock_line.xml', "The lock screen's one line: a clock, the next pr
     '<ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_widget_clock" android:importantForAccessibility="no" />'
     + col(word('w_name', '#FFFFFF') + word('w_time', '#FFFFFF'), 'android:layout_weight="1" android:layout_marginStart="10dp"', width='0dp'),
     'android:paddingStart="14dp" android:paddingEnd="14dp"', vid='w_body', height='match_parent'), background=LOCK)
-layout('widget_lock_tree.xml', "The lock screen's small tree.",
-       f'''<FrameLayout {BODY} android:layout_width="match_parent" android:layout_height="match_parent">
-  <ImageView android:id="@+id/w_art" android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="center" />
-</FrameLayout>''', background=LOCK)
 
 arches = ''.join(f'''<FrameLayout android:id="@+id/a{i}" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="3dp" android:layout_marginEnd="3dp">
   {col(img(f'a{i}_mark', '30dp', '30dp', 'android:layout_marginTop="26dp"') + SPACE
@@ -220,7 +216,7 @@ layout('widget_skynow.xml', '«سماء اليوم» (4×1): the sky of this hou
 INFOS = {
     'widget_lantern_info': ('widget_lantern', 'lantern', 'widget_lantern_desc', 4, 1, 250, 60, 180, 60, 'home_screen|keyguard'),
     'widget_next_info': ('widget_daytree', 'daytree', 'widget_daytree_desc', 4, 2, 250, 130, 180, 60, 'home_screen'),
-    'widget_mytree_info': ('widget_mytree', 'mytree', 'widget_mytree_desc', 2, 2, 110, 110, 40, 40, 'home_screen|keyguard'),
+    'widget_mytree_info': ('widget_mytree', 'mytree', 'widget_mytree_desc', 2, 2, 110, 110, 40, 40, 'home_screen'),
     'widget_daysky_info': ('widget_arches', 'arches', 'widget_arches_desc', 4, 2, 250, 130, 180, 60, 'home_screen'),
     'widget_day_info': ('widget_branch', 'branch', 'widget_branch_desc', 4, 2, 250, 130, 180, 60, 'home_screen'),
     'widget_line_info': ('widget_skynow', 'skynow', 'widget_skynow_desc', 4, 1, 250, 60, 180, 60, 'home_screen|keyguard'),
@@ -239,3 +235,56 @@ for name, (lay, prev, desc, cw, ch, mw, mh, rw, rh, cat) in INFOS.items():
   android:previewImage="@drawable/widget_preview_{prev}"
   android:description="@string/{desc}"
   android:widgetCategory="{cat}" />''')
+
+# ---------- Samsung's lock screen (One UI 9): kept word for word ----------
+w('values', 'samsung_widget_attrs.xml', r'''<!-- Samsung's lock-screen widget marks (One UI 9). Not documented by Samsung: see the plan of 2026-12-25. -->
+<resources>
+  <attr name="targetHost" format="integer" />
+  <attr name="widgetSize" format="integer" />
+  <attr name="widgetStyle" format="integer" />
+  <attr name="initialLayoutTiny" format="reference" />
+  <attr name="initialLayoutSmall" format="reference" />
+  <attr name="previewLayoutTiny" format="reference" />
+  <attr name="previewLayoutSmall" format="reference" />
+</resources>''')
+w('layout', 'widget_sam_line.xml', r'''<!-- Samsung's lock screen, 2x1: white, no panel (the phone colours it like the clock). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent">
+<LinearLayout android:id="@+id/w_body" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center">
+  <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_widget_clock" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginStart="8dp">
+    <ImageView android:id="@+id/w_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" android:tint="#FFFFFF" />
+    <ImageView android:id="@+id/w_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" android:tint="#FFFFFF" />
+  </LinearLayout>
+</LinearLayout>
+<TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:visibility="gone" android:textColor="#FFFFFF" android:textSize="11sp" android:fontFamily="@font/plex_regular" android:text="@string/widget_loading" />
+</FrameLayout>''')
+w('layout', 'widget_sam_line_preview.xml', r'''<!-- The 2x1 widget as the picker shows it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent">
+<LinearLayout android:id="@+id/w_body" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center">
+  <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_widget_clock" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginStart="8dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="15sp" android:fontFamily="@font/plex_bold" android:text="@string/widget_sample_next" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="11sp" android:fontFamily="@font/plex_regular" android:text="@string/widget_sample_in" />
+  </LinearLayout>
+</LinearLayout>
+<TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:visibility="gone" android:textColor="#FFFFFF" android:textSize="11sp" android:fontFamily="@font/plex_regular" android:text="@string/widget_loading" />
+</FrameLayout>''')
+w('xml', 'widget_sam_line_info.xml', r'''<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:minWidth="110dp"
+  android:minHeight="50dp"
+  android:targetCellWidth="2"
+  android:targetCellHeight="1"
+  android:updatePeriodMillis="1800000"
+  android:initialLayout="@layout/widget_sam_line"
+  android:previewLayout="@layout/widget_sam_line_preview"
+  android:description="@string/widget_lockline_desc"
+  android:widgetCategory="0x2000"
+  app:previewLayoutSmall="@layout/widget_sam_line_preview"
+  app:targetHost="6"
+  app:widgetSize="2"
+  app:widgetStyle="2" />''')
+w('xml', 'widget_sam_line_oneui.xml', r'''<samsung-appwidget-info xmlns:app="http://schemas.android.com/apk/res-auto"
+  app:initialLayoutSmall="@layout/widget_sam_line"
+  app:previewLayoutSmall="@layout/widget_sam_line_preview"
+  app:targetHost="6"
+  app:widgetSize="2" />''')

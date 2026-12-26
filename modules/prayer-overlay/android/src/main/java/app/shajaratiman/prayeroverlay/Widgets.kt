@@ -43,7 +43,11 @@ object Widgets {
     DaySkyWidget::class.java to { c, d, now, o -> arches(c, d, now, o) },
     DayWidget::class.java to { c, d, now, o -> branch(c, d, now, o) },
     DayLineWidget::class.java to { c, d, now, o -> skyNow(c, d, now, o) },
+    // Samsung's lock screen: white drawing, no panel.
+    LockLineWidget::class.java to { c, d, now, _ -> lockLine(c, d, now, R.layout.widget_sam_line, 15f, 11f) },
   )
+  /** It only ever sits on a lock screen, whatever the host reports. */
+  private val SAMSUNG_LOCK = setOf<Class<*>>(LockLineWidget::class.java)
 
   fun save(c: Context, json: String) {
     c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json).apply()
@@ -64,7 +68,7 @@ object Widgets {
     for ((cls, draw) in KINDS) {
       val ids = m.getAppWidgetIds(ComponentName(c, cls))
       if (ids.isNotEmpty()) any = true
-      if (ids.any { onLockScreen(m.getAppWidgetOptions(it)) }) locked = true
+      if (ids.any { cls in SAMSUNG_LOCK || onLockScreen(m.getAppWidgetOptions(it)) }) locked = true
       ids.forEach { id -> runCatching { m.updateAppWidget(id, draw(c, d, now, m.getAppWidgetOptions(id))) } }
     }
     scheduleTick(c, d, now, any, locked)
@@ -308,7 +312,6 @@ object Widgets {
     o?.getInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, -1) == AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
 
   private fun myTree(c: Context, d: JSONObject?, now: Long, o: Bundle?): RemoteViews {
-    if (onLockScreen(o)) return lockTree(c, d, now)
     val (w, h) = sizeDp(o, 150f, 150f)
     val tiny = w < 110f && h < 110f
     val wide = !tiny && h < 110f
@@ -329,21 +332,11 @@ object Widgets {
   }
 
   /** Under the clock, one line: the next prayer, its time and how long until it. */
-  private fun lockLine(c: Context, d: JSONObject?, now: Long): RemoteViews {
-    val v = base(c, R.layout.widget_lock_line, d)
+  private fun lockLine(c: Context, d: JSONObject?, now: Long, layout: Int = R.layout.widget_lock_line, nameSp: Float = 17f, leftSp: Float = 13f): RemoteViews {
+    val v = base(c, layout, d)
     val a = d?.let { around(prayers(it), now) } ?: return empty(v, d)
-    word(c, v, d, R.id.w_name, join(a.next.name, a.next.time), 17f, BOLD)
-    word(c, v, d, R.id.w_time, untilText(d, a.next.atMs - now), 13f)
-    return v
-  }
-
-  /** Under the clock, beside the line: the tree in one colour, a full leaf for each prayer prayed today. */
-  private fun lockTree(c: Context, d: JSONObject?, now: Long): RemoteViews {
-    val v = base(c, R.layout.widget_lock_tree, d)
-    d?.let { around(prayers(it), now) } ?: return empty(v, d)
-    val t = todayOf(c, d, now)
-    v.setImageViewBitmap(R.id.w_art, WidgetArt.mono(c, 56f, leaves(t).count { it == "on" }))
-    v.setContentDescription(R.id.w_art, leftLine(d!!, t))
+    word(c, v, d, R.id.w_name, join(a.next.name, a.next.time), nameSp, BOLD)
+    word(c, v, d, R.id.w_time, untilText(d, a.next.atMs - now), leftSp)
     return v
   }
 
@@ -496,6 +489,9 @@ class DaySkyWidget : TreeWidget()
 class DayWidget : TreeWidget()
 /** «سماء اليوم». */
 class DayLineWidget : TreeWidget()
+
+/** Samsung's lock screen (One UI 9): the next prayer (2×1). */
+class LockLineWidget : TreeWidget()
 
 /** The redraw alarm: redraw every widget and set the next one. */
 class WidgetTick : BroadcastReceiver() {

@@ -11,7 +11,7 @@ import { colors, fonts, makeStyles, type } from '@/ui/theme';
 
 const LINKS = links.links as Record<string, string>;
 
-/** «حديث للتأمل» after a story part (M13b): the story's «متفق عليه» hadith from the library, with a way to open it with its explanation. */
+/** «حديث للتأمل» after a story part (M13b): the story's hadith from the library (each pairing is «متفق عليه»), with a way to open it with its explanation. */
 export function StoryHadith({ unitId }: { unitId: string }) {
   const { t } = useTranslation();
   const router = useRouter();
