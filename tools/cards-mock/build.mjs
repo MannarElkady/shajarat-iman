@@ -12,7 +12,7 @@ mkdirSync(path.join(here, 'dist'), { recursive: true });
 copyFileSync(path.join(here, '../tree-mock/dist/engine.js'), path.join(here, 'dist/engine.js'));
 copyFileSync(path.join(here, '../tree-mock/render.js'), path.join(here, 'dist/render.js'));
 
-const parts = ['fasting', 'card', 'comeback', 'excusedCard', 'dailyHadith', 'azkar', 'tonight', 'ramadan', 'weekly', 'invite', 'season', 'today', 'prayers', 'tabs', 'backup', 'live', 'travel', 'qada', 'cueWhen', 'hadith', 'onb', 'widget', 'settings'];
+const parts = ['calendar', 'fasting', 'card', 'comeback', 'excusedCard', 'dailyHadith', 'azkar', 'tonight', 'ramadan', 'weekly', 'invite', 'season', 'today', 'prayers', 'tabs', 'backup', 'live', 'travel', 'qada', 'cueWhen', 'hadith', 'onb', 'widget', 'settings'];
 const pick = (o) => Object.fromEntries(parts.map((k) => [k, o[k]]));
 const duas = json('content/prayer-duas.json');
 const azkar = json('content/azkar.json').morning.filter((a) => a.ar);

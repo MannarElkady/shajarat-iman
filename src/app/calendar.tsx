@@ -7,11 +7,14 @@ import Svg, { Path } from 'react-native-svg';
 import { getSetting, setSetting } from '@/db/settingsRepo';
 import { dayInfo, monthDays, nextMonthAnchor, prevMonthAnchor, type DayInfo, type SeasonId } from '@/features/calendar/events';
 import { calendarShift, loadDayReminders, loadReminders, saveReminders, toggleDayReminder } from '@/features/calendar/remindRepo';
+import { loadSummary } from '@/features/ramadan/owedRepo';
+import { loadRamadanCtx } from '@/features/ramadan/ramadanRepo';
 import { formatClock } from '@/lib/format';
 import { formatHM } from '@/notifications/cards';
 import { fridayHour } from '@/notifications/fridayHour';
 import { useAppStore } from '@/state/appStore';
 import { addDays, localDayKey } from '@/lib/dates';
+import { localizeDigits } from '@/lib/digits';
 import { usePrayerStore } from '@/state/prayerStore';
 import { AppText } from '@/ui/components/AppText';
 import { CalendarLegend } from '@/ui/components/calendar/CalendarLegend';
@@ -23,6 +26,7 @@ import { useCalFormat } from '@/ui/components/calendar/useCalFormat';
 import { BackIcon } from '@/ui/components/Icons';
 import { ScreenBackground } from '@/ui/components/ScreenBackground';
 import { Sheet } from '@/ui/components/Sheet';
+import { TodayCard } from '@/ui/components/TodayCard';
 import { colors, fonts, makeStyles } from '@/ui/theme';
 
 type Tab = 'month' | 'next';
@@ -69,6 +73,9 @@ export default function IslamicCalendarScreen() {
   const [hourOn, setHourOn] = useState(false);
   // The same switch lives on «تذكير التقويم»: read it again on the way back.
   useFocusEffect(useCallback(() => setHourOn(loadReminders().fridayHour), []));
+  // Ramadan days still owed: one line under the month (design «التقويم»), read again on the way back.
+  const [owed, setOwed] = useState(() => loadSummary(today, loadRamadanCtx()));
+  useFocusEffect(useCallback(() => setOwed(loadSummary(today, loadRamadanCtx())), [today]));
   const hour = useMemo(() => {
     const day = open ? times.find((d) => d.date === open) : undefined;
     if (!day) return null;
@@ -122,15 +129,24 @@ export default function IslamicCalendarScreen() {
           ))}
         </View>
 
-        <Pressable accessibilityRole="link" onPress={() => router.push('/fasting' as never)} style={styles.tab}>
-          <AppText style={styles.tabText}>{t('fasting.row')}</AppText>
-        </Pressable>
-
         {seen.month ? (
           <View style={tab === 'month' ? styles.pane : styles.hidden}>
             <ScrollView contentContainerStyle={styles.monthBody} showsVerticalScrollIndicator={false}>
               {todayInfo ? <TodayStrip info={todayInfo} season={season?.season ?? null} soon={season?.soon ?? 0} left={monthLeft} today={today} f={f} /> : null}
               <MonthGrid days={days} today={today} f={f} onPick={pick} onPrev={prev} onNext={next} onHelp={() => setLegend(true)} />
+              {owed.qada || owed.fidya ? (
+                <TodayCard
+                  picture="lantern"
+                  hot
+                  title={
+                    owed.qada
+                      ? t(owed.qada === 1 ? 'fasting.leftOne' : 'fasting.leftTitle', { n: localizeDigits(owed.qada, digits) })
+                      : t('fasting.fidyaTitle', { n: localizeDigits(owed.fidya, digits) })
+                  }
+                  sub={t('fasting.leftSub')}
+                  onPress={() => router.push('/fasting' as never)}
+                />
+              ) : null}
               <View style={styles.tapRow}>
                 <AppText style={styles.tap}>{t('calendar.tapHint')}</AppText>
                 <View style={styles.tapRow}>

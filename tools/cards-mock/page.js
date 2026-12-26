@@ -453,6 +453,45 @@ const journeyBox = (old) => {
   return `<div class="jb">${line}${pts.slice(0, 3).map(([x, y], i) => `<span class="jn" style="left:${x - 24}px;top:${y - 24}px">${old ? svg0(26, 26, '-13 -13 26 26', petals0(0, 0, 0.8)) : pic(44, 44, ['memoryBlossom'], 'width:40px')}</span><b style="top:${y - 13}px;${x < 175 ? 'left' : 'right'}:${(x < 175 ? x : 350 - x) + 32}px">${names[i]}</b>`).join('')}<div class="jt">${esc(tx('tonight.ready'))}</div></div>`;
 };
 const beats = (old) => `<div class="bts">${[0, 1].map((i) => `<div class="bt">${old ? svg0(20, 118, '0 0 20 118', `<path d="M10 0C13 30 13 50 10 59 7 70 7 95 10 118" stroke="#8F6E43" stroke-width="2.4"/><ellipse cx="${i ? 1.5 : 18.5}" cy="20" rx="2.6" ry="3.4" fill="#F0CF85"/><path d="${i ? 'M10 44C14 36 20 35 23 38 19 45 14 46 10 44Z' : 'M10 44C6 36 0 35-3 38 1 45 6 46 10 44Z'}" fill="#8FD3AE"/>`) : pic(30, 118, ['rail', 118, !!i])}<div class="box"><i style="width:36%"></i><i></i><i style="width:88%"></i><i style="width:60%"></i></div></div>`).join('')}</div>`;
+/* The calendar: Rajab 1448 (10 Dec 2026 – 8 Jan 2027, Umm al-Qura), as the app marks it. */
+const HM = () => nw('رجب', 'Rajab');
+const calGrid = (sel = 0) => {
+  const dow = X[L()].calendar.dow;
+  const cells = Array.from({ length: 30 }, (_, i) => {
+    const d = i + 1, wd = (4 + i) % 7, g = ((9 + i) % 31) + 1, white = d >= 13 && d <= 15;
+    const mark = d === 27 ? 'ev' : white ? 'lf' : wd === 1 || wd === 4 ? 'ft' : '';
+    return `<span class="cd ${wd === 5 ? 'fr' : ''} ${white ? 'wh' : ''} ${d === 17 ? 'td' : ''} ${d === sel ? 'sl' : ''}"><b>${num(d)}</b><small>${num(g)}</small><i class="${mark}"></i></span>`;
+  }).join('');
+  return `<div class="cg">${dow.map((d, i) => `<em class="${i === 5 ? 'fr' : ''}">${esc(d)}</em>`).join('')}${'<span></span>'.repeat(4)}${cells}</div>`;
+};
+const calNav = (cls = '') => `<div class="cn ${cls}"><button aria-label="${esc(tx('calendar.prevMonth'))}">${ico('go', 18, 'pv')}</button><div><b>${HM()} ${num(1448)}</b><small>${nw('ديسمبر ٢٠٢٦ – يناير ٢٠٢٧', 'December 2026 – January 2027')}</small></div><button aria-label="${esc(tx('calendar.nextMonth'))}">${ico('go', 18, 'nx')}</button></div>`;
+const calKey = () => `<div class="ck"><span><i class="ev"></i>${esc(tx('calendar.legendEvent'))}</span><span><i class="lf"></i>${esc(tx('calendar.legendFast'))}</span><span><i class="no"></i>${esc(tx('calendar.legendNo'))}</span><u>${esc(tx('calendar.legendHelp'))}</u></div>`;
+const moon = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" fill="${S.light ? '#D69A2E' : '#F0CF85'}"/><circle cx="15" cy="17" r="3" opacity=".12"/><circle cx="22" cy="29" r="4" opacity=".1"/><path d="M22 3A19 19 0 0 1 22 41A14.5 19 0 0 0 22 3z" fill="#0B1613" opacity="${S.light ? 0.3 : 0.72}"/></svg>`;
+const bell = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>';
+const calTop = (extra = '') => `<div class="ct"><button class="gear">${ico('go', 18, 'pv')}</button><h3>${esc(tx('calendar.islamicTitle'))}</h3>${extra}<button class="gear g">${bell}</button></div>`;
+const calTabs = (on, three) => `<div class="cb">${[['month', tx('calendar.tabMonth')], ['next', tx('calendar.tabNext')], ...(three ? [['qada', nw('القضاء', 'Make up')]] : [])].map(([k, n]) => `<span class="${k === on ? 'on' : ''}">${esc(n)}${k === 'qada' ? `<i>${num(3)}</i>` : ''}</span>`).join('')}</div>`;
+const calStrip = () => `<div class="cs">${moon(40)}<div><b>${num(17)} ${HM()} ${num(1448)}</b><small>${nw('السبت ٢٦ ديسمبر · باقٍ ١٣ يومًا من الشهر', 'Saturday 26 December · 13 days left in the month')}</small></div></div>`;
+const owedN = () => nw('بقي عليك قضاء ٣ أيام', '3 days left to make up');
+const calPage = (inner, cls = '') => dev(`<div class="cp ${cls}">${inner}</div>`);
+const calA = () => calPage(`${calTop()}${calTabs('month')}${calStrip()}<div class="cc">${calNav()}${calGrid()}${calKey()}</div><button class="cq">${ico('lantern', 22)}<span><b>${owedN()}</b><small>${esc(tx('fasting.leftSub'))}</small></span>${ico('go', 18, 'nx')}</button>`);
+const calB = (sel = 0) => {
+  const day = sel
+    ? `<div class="cdh"><b>${num(26)} ${HM()}</b><small>${nw('الاثنين ٤ يناير · بعد ٩ أيام', 'Monday 4 January · in 9 days')}</small></div><p><i class="lf"></i>${nw('صيام الاثنين، وصيامه مستحب.', 'A Monday: fasting it is recommended.')}</p><button class="crem">${bell}${esc(tx('calendar.remindMe'))}</button>`
+    : `<div class="cdh"><b>${nw('اليوم', 'Today')}</b><small>${nw('السبت ٢٦ ديسمبر', 'Saturday 26 December')}</small><u>${esc(tx('calendar.legendHelp'))}</u></div><p>${esc(tx('calendar.season_rajab'))}</p><div class="cnh"><span>${esc(tx('calendar.upcoming'))}</span><u>${nw('الكل', 'See all')}</u></div>${[['ev', tx('calendar.ev_isra'), 10], ['ev', tx('calendar.season_shaban'), 14], ['ev', tx('calendar.ev_halfShaban'), 28]].map(([m, n, d]) => `<div class="cnx"><i class="${m}"></i><span>${esc(n)}</span><em>${d === 10 ? nw('بعد ١٠ أيام', 'in 10 days') : esc(tx('calendar.inDays', { n: num(d) }))}</em></div>`).join('')}`;
+  return calPage(`${calTop(`<button class="gear g lanb" aria-label="${owedN()}">${ico('lantern', 21)}<i>${num(3)}</i></button>`)}<div class="chero">${moon(58)}<div><b>${num(17)} ${HM()}</b><small>${nw('باقٍ ١٣ يومًا من الشهر', '13 days left in the month')}</small></div></div>${calNav('bare')}${calGrid(sel || 17)}<div class="cday">${day}</div>`, 'open');
+};
+const calC = (tab) => calPage(`${calTop()}${calTabs(tab, 1)}${tab === 'month' ? `${calStrip()}<div class="cc">${calNav()}${calGrid()}${calKey()}</div><p class="chint">${esc(tx('calendar.tapHint'))}</p>` : `<div class="cown">${ico('lantern', 40)}<strong>${num(3)}</strong><b>${nw('أيام عليك قضاؤها', 'days to make up')}</b><small>${esc(tx('fasting.leftSub'))}</small><button class="gb">${esc(tx('fasting.madeUp'))}</button></div><h4>${nw('أيام قريبة يُستحب صيامها', 'Coming days good for fasting')}</h4><div class="clist">${[[nw('الاثنين', 'Monday'), nw('١٩ رجب · ٢٨ ديسمبر', '19 Rajab · 28 December'), nw('بعد يومين', 'in 2 days')], [nw('الخميس', 'Thursday'), nw('٢٢ رجب · ٣١ ديسمبر', '22 Rajab · 31 December'), nw('بعد ٥ أيام', 'in 5 days')], [nw('الاثنين', 'Monday'), nw('٢٦ رجب · ٤ يناير', '26 Rajab · 4 January'), nw('بعد ٩ أيام', 'in 9 days')]].map(([a, b, c]) => `<div><i class="lf"></i><span><b>${a}</b><small>${b}</small></span><em>${c}</em></div>`).join('')}</div><button class="cq">${ico('book', 22)}<span><b>${nw('السجل والأسباب والفدية', 'Record, reasons and fidya')}</b></span>${ico('go', 18, 'nx')}</button>`}`);
+const calNow = () => calPage(`${calTop()}${calTabs('month')}<div class="cbad">${esc(tx('fasting.row'))}</div><div class="ccut">${calStrip()}<div class="cc">${calNav()}${calGrid()}${calKey()}</div></div>`);
+function cal() {
+  $('calways').innerHTML =
+    fig('أ · الشهر كاملًا، والقضاء سطر تحته', 'سطر واحد نحيف أسفل الشهر، فيه ما بقي عليك. لا يظهر إن لم يكن عليك شيء.', calA()) +
+    fig('ب · اليوم تحت الشهر', 'بلا تبويبات ولا نافذة منبثقة: اضغط يومًا فتقرأ عنه أسفل الشهر. والقضاء فانوس في الأعلى عليه العدد.', calB()) +
+    fig('ج · تبويب للقضاء', 'الشهر وحده في تبويبه، والقضاء في تبويب ثالث عليه العدد.', calC('month'));
+  $('calmore').innerHTML =
+    fig('الآن', 'سطر القضاء يأخذ نصف الشاشة، والشهر مقطوع.', calNow()) +
+    fig('ب · بعد الضغط على يوم', 'يتبدل ما تحت الشهر وحده، ومعه التذكير.', calB(26)) +
+    fig('ج · تبويب القضاء', 'العدد، وزرّ «قضيت يومًا»، وأقرب الأيام المناسبة.', calC('qada'));
+}
 function graphics() {
   const phone = (inner) => dev(`${scene('left:0;top:46px')}<div class="scrim"></div>${inner}`);
   $('gqada').innerHTML = fig(nw('قبل', 'Before'), 'ورقة بنية بلا ملامح وسهم، ونقطة في كل صف.', phone(qadaSheet(0, 1))) + fig(nw('بعد', 'After'), 'لكل صلاة فائتة ورقة ذابلة على الغصن، كما هي على شجرتك.', phone(qadaSheet(0))) + fig('بعد قضاء اثنتين', 'كل «قضيت» تُحيي ورقة: تخضرّ وترتفع ويظهر عرقها الذهبي.', phone(qadaSheet(2)));
@@ -469,6 +508,7 @@ function graphics() {
 }
 
 function next() {
+  cal();
   graphics();
   center();
   $('fastcards').innerHTML =
@@ -633,7 +673,7 @@ window.scene = (name, o = {}) => {
 window.audit = () => [...(document.documentElement.scrollWidth > innerWidth || document.body.scrollWidth > innerWidth ? [`page ${document.body.scrollWidth} > ${innerWidth}: ${[...document.querySelectorAll('.pickd *')].filter((n) => !n.parentElement.closest('.dev') && n.getBoundingClientRect().left < -1).map((n) => n.className || n.tagName).slice(0, 5)}`] : []), ...audit1()];
 const audit1 = () => [...document.querySelectorAll('.pickd .dev')].flatMap((d) => {
   const D = d.getBoundingClientRect();
-  return [...d.querySelectorAll('button,header,b,strong,h3')].filter((n) => !n.closest('.body,.in,.more,.cols,.occ,.din,.drawer') && !n.matches('.peek')).filter((n) => { const r = n.getBoundingClientRect(); return r.width && (r.top < D.top - 1 || r.bottom > D.bottom + 1 || r.left < D.left - 1 || r.right > D.right + 1 || n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline'); }).map((n) => `${d.className}: ${n.textContent.slice(0, 40)}`);
+  return [...d.querySelectorAll('button,header,b,strong,h3')].filter((n) => !n.closest('.body,.in,.more,.cols,.occ,.din,.drawer') && !n.matches('.peek,.lanb,.ccut *')).filter((n) => { const r = n.getBoundingClientRect(); return r.width && (r.top < D.top - 1 || r.bottom > D.bottom + 1 || r.left < D.left - 1 || r.right > D.right + 1 || n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline'); }).map((n) => `${d.className}: ${n.textContent.slice(0, 40)}`);
 });
 window.seek = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => { const a = window.audit(); if (a.length) setTimeout(() => { throw new Error(`${S.kind} en${S.en} big${S.big}\n${a.join('\n')}`); }); window.lastAudit = a; ok(true); })));
 if (location.hash === '#shot') document.documentElement.classList.add('shot');
