@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<body>
+<script src="../tree-mock/dist/engine.js"></script>
+<script src="../tree-mock/render.js"></script>
+<script>
+const R = '../../modules/prayer-overlay/android/src/main/res/';
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+/** A sample tree on its `day`-th day, 130 or 230 × 250 points at 3 pixels each, fading out at its edges. */
+window.tree = (scheme, day, w, k, top) => {
+  Tree.setScheme(scheme);
+  const full = canvas(1170, 2370), f = full.getContext('2d');
+  f.scale(3, 3);
+  new Picture(Tree.buildLiving(Tree.sample(day)), 3).draw(f, null);
+  const c = canvas(w * 3, 750), x = c.getContext('2d');
+  x.scale(3, 3);
+  x.translate(w / 2, -top * k);
+  x.scale(k, k);
+  x.drawImage(full, -195, 0, 390, 790);
+  x.setTransform(c.width / 2, 0, 0, c.height / 2, c.width / 2, c.height / 2);
+  x.globalCompositeOperation = 'destination-in';
+  const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0.62, '#000');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g;
+  x.fillRect(-1, -1, 2, 2);
+  return c.toDataURL();
+};
+
+/** The picture of the «غصن اليوم» widget in the phone's list of widgets. */
+window.preview = async () => {
+  for (const [name, file] of [['PlexR', 'plex_regular'], ['PlexS', 'plex_semibold'], ['PlexB', 'plex_bold']]) document.fonts.add(await new FontFace(name, `url(${R}font/${file}.ttf)`).load());
+  Tree.setScheme('night');
+  const c = canvas(944, 586), x = c.getContext('2d');
+  const g = x.createRadialGradient(660, 0, 0, 660, 0, 720);
+  g.addColorStop(0, '#1D4636'); g.addColorStop(0.5, '#0E2620'); g.addColorStop(1, '#081512');
+  x.fillStyle = g;
+  x.beginPath(); x.roundRect(1, 1, 942, 584, 62); x.fill();
+  x.strokeStyle = 'rgba(226,189,107,0.35)'; x.lineWidth = 2; x.stroke();
+  x.save(); x.translate(31, 62); x.scale(2.94, 2.94);
+  drawShapes(x, Tree.Pictures.dayBranch(['now', 'up', 'up', 'up', 'up'], true), 2.94);
+  x.restore();
+  x.direction = 'rtl';
+  const say = (s, px, py, size, color, font = 'PlexR', align = 'center') => { x.font = `${size}px ${font}`; x.fillStyle = color; x.textAlign = align; x.fillText(s, px, py); };
+  say('الأربعاء ٩ ديسمبر · ٢٩ جمادى الآخرة', 911, 48, 28, '#C3CEC8', 'PlexR', 'right');
+  say('هدف اليوم · من ٥', 32, 48, 28, '#F0CF85', 'PlexS', 'left');
+  ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'].forEach((n, i) => {
+    const px = 31 + 882 * (4.5 - i) / 5;
+    say(n, px, 310, 30, i ? '#F6F3EA' : '#F0CF85', 'PlexS');
+    say(['٥:٠٧', '١١:٤٧', '٢:٣٧', '٤:٥٥', '٦:١٨'][i], px, 350, 26, '#C3CEC8');
+  });
+  say('4:56:31', 32, 556, 40, '#F0CF85', 'PlexB', 'left');
+  say('الفجر', 293, 554, 32, '#F0CF85', 'PlexS', 'right');
+  say('بعد', 214, 554, 26, '#C3CEC8', 'PlexR', 'right');
+  return c.toDataURL();
+};
+window.ready = true;
+</script>

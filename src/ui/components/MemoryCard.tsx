@@ -2,7 +2,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { SURAHS } from '@/features/quran/content';
 import { parseMilestone } from '@/features/rewards/memories';
@@ -14,7 +13,13 @@ import { localizeDigits } from '@/lib/digits';
 import { formatGregorianDay, formatHijri } from '@/lib/format';
 import { useAppStore } from '@/state/appStore';
 import { AppText } from '@/ui/components/AppText';
+import { memoryBlossom, memoryFruit } from '@/features/rewards/living/pictures';
+import { ShapeArt } from '@/ui/components/art/ShapeArt';
 import { colors, fonts, makeStyles, lcs } from '@/ui/theme';
+
+const FRUIT_BOX: [number, number] = [110, 110];
+const BLOSSOM = memoryBlossom();
+const BLOSSOM_BOX: [number, number] = [44, 44];
 
 type Props = {
   id: string | null;
@@ -22,7 +27,6 @@ type Props = {
   onRead: (unitId: string, part: number) => void;
 };
 
-const PETALS = [0, 72, 144, 216, 288];
 
 /** D-Memory: the memory of a fruit (and the blossom it ripened from), or of a blossom alone. */
 export function MemoryCard({ id, onClose, onRead }: Props) {
@@ -94,23 +98,7 @@ function Memory({ id, onClose, onRead }: { id: string; onClose: () => void; onRe
       {data?.fruit ? (
         <View style={styles.fruitCard}>
           <LinearGradient colors={lcs(['rgba(242,182,90,0.22)', 'rgba(14,28,24,0.96)'] as const)} locations={[0, 0.7]} style={StyleSheet.absoluteFill} />
-          <Svg width={110} height={110} viewBox="0 0 110 110">
-            <Defs>
-              <RadialGradient id="memGlow" cx="50%" cy="50%" r="50%">
-                <Stop offset="0" stopColor="#F2B65A" stopOpacity={0.55} />
-                <Stop offset="1" stopColor="#F2B65A" stopOpacity={0} />
-              </RadialGradient>
-              <RadialGradient id="memFruit" cx="35%" cy="32%" r="70%">
-                <Stop offset="0" stopColor="#FFF0C2" />
-                <Stop offset="0.45" stopColor="#F2B65A" />
-                <Stop offset="1" stopColor="#B9702C" />
-              </RadialGradient>
-            </Defs>
-            <Circle cx={55} cy={60} r={40} fill="url(#memGlow)" />
-            <Circle cx={55} cy={62} r={26} fill="url(#memFruit)" />
-            <Path d="M55,36 C57,26 64,20 74,20" stroke="#6FBF8E" strokeWidth={3} fill="none" strokeLinecap="round" />
-            <Path d="M64,26 C70,18 80,18 86,24 C80,30 70,30 64,26 Z" fill="#5FB08A" />
-          </Svg>
+          <ShapeArt shapes={memoryFruit(data.fruit.id.startsWith('khatma_'))} box={FRUIT_BOX} width={140} height={140} />
           <AppText style={styles.label}>{t('memory.label')}</AppText>
           <AppText accessibilityRole="header" style={styles.title}>
             {title(data.fruit.id)}
@@ -122,16 +110,7 @@ function Memory({ id, onClose, onRead }: { id: string; onClose: () => void; onRe
       {blossom && unit && range ? (
         <View style={styles.blossomCard}>
           <View style={styles.blossomRow}>
-            <Svg width={44} height={44} viewBox="-22 -22 44 44">
-              <G fill={colors.blossom}>
-                {PETALS.map((a) => (
-                  <G key={a} rotation={a}>
-                    <Ellipse cx={0} cy={-9} rx={6} ry={9} />
-                  </G>
-                ))}
-              </G>
-              <Circle r={4} fill={colors.gold} />
-            </Svg>
+            <ShapeArt shapes={BLOSSOM} box={BLOSSOM_BOX} width={56} height={56} />
             <View style={styles.blossomText}>
               <AppText style={styles.blossomLabel}>{t('memory.blossom')}</AppText>
               <AppText style={styles.blossomTitle}>{unit.title[language]}</AppText>

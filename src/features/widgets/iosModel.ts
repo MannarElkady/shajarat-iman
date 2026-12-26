@@ -295,7 +295,7 @@ function build(name: IosWidgetName, data: WidgetData, at: number, all: P[]): Ent
       { fillW: true },
     );
     const foot = u.row([u.space(), u.words(a.next.name, 12, GOLD, 'semibold'), after(11, SOFT), u.timer(a.next.atMs, 15, GOLD)], { gap: 5, fillW: true });
-    const art: Node = { t: 'img', art: { kind: 'branch', width: 276, states, rtl: data.rtl }, w: 276, h: 56 };
+    const art: Node = { t: 'img', art: { kind: 'branch', width: 276, states, rtl: data.rtl }, w: 276, h: 64 };
     return { atMs: at, bg: night, sys: u.col([head, art, names, u.space(), foot], { align: 'center', pad: [8, 12, 8, 12], fillW: true, fillH: true }) };
   }
 

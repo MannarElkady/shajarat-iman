@@ -4,7 +4,7 @@
  * on the other.
  */
 import type { ReactNode } from 'react';
-import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { I18nManager, Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { makeStyles, fixed } from '@/ui/theme';
@@ -18,7 +18,8 @@ type Props = {
   buttons?: ReactNode[];
   /** Full-width pieces under the buttons (a link, the make-up strip). */
   under?: ReactNode;
-  newLeaf?: boolean;
+  /** The branch: see `Branch`. */
+  branch?: 0 | 1 | 2;
   /** Drawn over the card's end corner (✕). */
   corner?: ReactNode;
   onRequestClose: () => void;
@@ -29,7 +30,7 @@ export function useSideways(): boolean {
   return width > height;
 }
 
-export function CardFrame({ header, body, buttons = [], under, newLeaf, corner, onRequestClose }: Props) {
+export function CardFrame({ header, body, buttons = [], under, branch, corner, onRequestClose }: Props) {
   const insets = useSafeAreaInsets();
   const side = useSideways();
   const pad = {
@@ -65,7 +66,7 @@ export function CardFrame({ header, body, buttons = [], under, newLeaf, corner, 
       <View style={[styles.scrim, pad]}>
         <View style={[styles.card, side && styles.cardSide]} accessibilityViewIsModal>
           <View style={[styles.art, side && styles.artSide]} pointerEvents="none">
-            <Branch newLeaf={newLeaf} height={side ? 81 : 118} />
+            <Branch kind={branch} height={side ? 81 : 118} mirror={!I18nManager.isRTL} />
           </View>
           {side ? (
             <View style={styles.columns}>

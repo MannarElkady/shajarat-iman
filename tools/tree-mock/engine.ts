@@ -95,3 +95,4 @@ export function sample(day: number, add: Extra[] = [], o: { juz?: number; missed
     ripening: day > 1 && day < 80 ? { prayer: day <= 25 ? 'asr' : day <= 55 ? 'fajr' : 'dhuhr', fill: 0.4 } : null,
   };
 }
+export * as Pictures from '@/features/rewards/living/pictures';

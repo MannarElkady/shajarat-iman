@@ -95,7 +95,7 @@ export default function RemindersScreen() {
           })}
         </AppText>
         <View style={styles.art}>
-          <RemindersArt width={250} title={t('onb.cardArtTitle')} />
+          <RemindersArt width={250} title={t('onb.cardArtTitle')} prayed={t('card.prayed')} />
         </View>
         <AppText accessibilityRole="header" style={styles.title}>
           {allSet ? t('onb.remindersDoneTitle') : t('onb.remindersTitle')}

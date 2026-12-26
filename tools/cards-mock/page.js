@@ -84,7 +84,9 @@ function duas(names, o = {}) {
   return `<div class="duas"><div class="tabs2" role="group">${list.map((d, i) => `<button data-tab="${i}" aria-pressed="${!i}">${esc(d[0])}</button>`).join('')}</div><div class="pile">${list.map((d, i) => text(d, i)).join('')}</div></div>`;
 }
 const strip = () => `<div class="strip all"><span>${esc(tx('card.makeUpOne', { prayer: P('fajr') }))}</span><button>${esc(tx('card.makeUpOpen'))}</button></div>`;
-const card = (h, body, foot, o = {}) => `<article class="pc ${o.cls || ''}" dir="${S.en ? 'ltr' : 'rtl'}"><div class="art">${branch(o.kind)}</div>${h}<div class="body">${body}</div><footer>${foot}</footer></article>`;
+/** The branch of every card: the new drawing. */
+const newBranch = (k = 0) => pic(366, 118, ['cardBranch', k], S.en ? 'transform:scaleX(-1)' : '');
+const card = (h, body, foot, o = {}) => `<article class="pc ${o.cls || ''}" dir="${S.en ? 'ltr' : 'rtl'}"><div class="art">${newBranch(o.kind)}</div>${h}<div class="body">${body}</div><footer>${foot}</footer></article>`;
 const asr = () => ({ prayer: P('asr') });
 const PRAYED = 'data-act="done"', QADA = 'data-act="qada"';
 
@@ -337,7 +339,138 @@ const LPAGES = {
 };
 const lpage = (k, o = {}) => `<div class="fit" data-w="${o.land ? 844 : 390}"><div class="dev lgd l${k} ${o.land ? 'land' : ''}" dir="rtl">${o.land ? '' : bars}<div class="cam"></div><div class="home"></div>${LPAGES[k]()}</div></div>`;
 
+/** «ما ينتظرك»: a drawer that rises from under the roots. --p is how far it is open. */
+const CREST = 'M0 40V34C0 20 12 14 34 14H138C166 14 180 11 195 1C210 11 224 14 252 14H356C378 14 390 20 390 34V40';
+const headRow = (w) => `<div class="hrow"><div class="date"><i class="moon"></i><div><b>${nw('١٣ رجب', '13 Rajab')}</b><small>${nw('الثلاثاء ٢٢ ديسمبر', 'Tuesday 22 December')}</small></div></div>${w ? `<div class="gear">${ico('lotus')}</div>` : ''}<div class="gear">${ico('gear')}</div></div>`;
+const peek = (n) => `<button class="peek" aria-label="${nw('ما ينتظرك', 'Waiting for you')}"><svg viewBox="0 -42 320 96" aria-hidden="true"><path d="M27 0H42C78 0 76 -30 114 -30H138C150 -30 156 -33 160 -39C164 -33 170 -30 182 -30H206C244 -30 242 0 278 0H293A27 27 0 0 1 293 54H27A27 27 0 0 1 27 0Z"/></svg><u></u>${n ? `<span><i>${num(n)}</i>${nw('تنتظرك', 'waiting')}</span>` : ''}</button>`;
+const NEXT = {
+  weekly: { i: 'leaf', t: () => nw('هذا الأسبوع نبتت ٢٤ ورقة وتفتحت زهرتان', 'This week 24 leaves grew and 2 blossoms opened'), a: () => [tx('weekly.button')], x: 1 },
+  yesterday: { i: 'lantern', t: () => nw('هل صمت أمس؟', 'Did you fast yesterday?'), s: () => nw('١٤ رمضان', '14 Ramadan'), a: () => [tx('ramadan.fasted'), nw('أفطرت', 'I did not fast')], x: 1 },
+  excused: { i: 'lotus', rose: 1, t: () => tx('excusedCard.title'), s: () => tx('excusedCard.note'), a: () => [tx('excusedCard.yes'), tx('excusedCard.no')] },
+  invite: { i: 'sprout', t: () => nw('هل توقظ غصن الظهر؟', 'Shall we wake the Dhuhr branch?'), s: () => nw('أغصانك ثابتة، ما شاء الله', 'Your limbs are steady, masha’Allah') },
+  owed: { i: 'lantern', t: () => nw('بقي عليك قضاء ٣ أيام', '3 days left to make up'), s: () => tx('fasting.leftSub') },
+  backup: { i: 'save', t: () => nw('احفظ نسخة من شجرتك', 'Save a copy of your tree'), s: () => nw('بياناتك على هذا الهاتف وحده', 'Your data is only on this phone'), x: 1 },
+  season: { i: 'season', t: () => nw('موسم جديد', 'A new season'), s: () => nw('ابدأ من حيث أنت', 'Start from where you are') },
+};
+const shutX = '<button class="tx" aria-label="✕">' + ico('x', 16) + '</button>';
+const hero = (k) => { const c = NEXT[k], a = c.a(); return `<div class="dhero ${c.rose ? 'rs' : ''}">${c.x ? shutX : ''}<div class="dhalo">${ico(c.i, 30)}</div><b>${esc(c.t())}</b>${c.s ? `<small>${esc(c.s())}</small>` : ''}<div class="ha">${gold(a[0])}${a[1] ? glass(a[1]) : ''}</div></div>`; };
+const lines = (ks) => ks.length ? `<div class="lines">${ks.map((k) => { const c = NEXT[k]; return `<button class="ln"><i>${ico(c.i, 20)}</i><span><b>${esc(c.t())}</b><small>${esc(c.s())}</small></span>${ico('go', 18, 'flip')}</button>`; }).join('')}</div>` : '';
+const TILE = {
+  azkar: () => `<div class="dtile sunny">${shutX}<svg class="sky" viewBox="0 0 170 80" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="85" cy="74" r="44" opacity=".14"/><circle cx="85" cy="74" r="31" opacity=".22"/><circle cx="85" cy="74" r="19" opacity=".95"/><path d="M0 80C40 66 70 74 100 70S150 62 170 70V80Z"/></svg><b>${esc(tx('azkar.morning'))}</b><small>${esc(tx('azkar.morningTitle'))}</small></div>`,
+  hadith: () => `<div class="dtile">${shutX}<b class="g">${esc(tx('dailyHadith.title'))}</b><p>«${esc(nw('الكلمة الطيبة صدقة', 'A good word is charity'))}»</p><small>${nw('متفق عليه', 'Agreed upon')}</small></div>`,
+  duha: () => `<div class="dtile sunny">${shutX}<svg class="sky" viewBox="0 0 170 80" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="85" cy="42" r="38" opacity=".14"/><circle cx="85" cy="42" r="27" opacity=".22"/><circle cx="85" cy="42" r="16" opacity=".95"/><path d="M0 80C40 66 70 74 100 70S150 62 170 70V80Z"/></svg><b>${nw('صلاة الضحى', 'Duha prayer')}</b><small>${nw('وقتها الآن', 'Its time is now')}</small></div>`,
+};
+const drawer = (o) => `<div class="scrim dim"></div><div class="drawer"><svg class="crest" viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true"><path d="${CREST}"/></svg><div class="dbody"><div class="dart">${pic(366, 118, ['cardBranch', 0], 'width:100%')}</div><h3>${nw('ما ينتظرك', 'Waiting for you')}</h3><div class="din">${o.hero ? hero(o.hero) + lines(o.lines || []) + (o.tiles ? lab(nw('من اليوم', 'From today')) + `<div class="dtiles">${o.tiles.map((k) => TILE[k]()).join('')}</div>` : '') : `<div class="empty">${emblem(76)}<b>${nw('لا شيء ينتظرك الآن', 'Nothing is waiting now')}</b></div>`}</div></div></div>`;
+const FULL = { hero: 'weekly', lines: ['invite', 'owed', 'backup'], tiles: ['azkar', 'hadith'] };
+/** Large text: drawn scrolled to the end, as the app scrolls. The handle stays on the tab bar. */
+const day = (p, d, o = {}, up = S.big ? 130 : 0) => dev(`${scene(`left:0;top:${46 - up}px`)}${headRow(o.w)}<div class="low" style="top:${572 - up}px"><div class="goal">${esc(leftLine())}</div>${LIST.story[1]()}${LIST.qada[1]()}</div>${peek(o.n)}${tabs()}${drawer(d)}`, { cls: 'tdy' + (o.live ? ' live' : ''), ios: o.ios }).replace('class="dev', `style="--p:${p}" class="dev`);
+function center() {
+  $('centerways').innerHTML =
+    fig('مغلق', 'قوس من شريط التبويبات نفسه، ظاهر في «اليوم» وفيه العدد. اسحبه بإصبعك هنا، أو اضغطه.', day(0, FULL, { n: 6, live: 1 })) +
+    fig('أثناء السحب', 'يتبع إصبعك، والشجرة ترتفع معه وتهدأ.', day(0.5, FULL, { n: 6 })) +
+    fig('مفتوح', 'الأهم أولًا بزرّه، ثم الباقي سطورًا، ثم ما كان من اليوم. اسحب إلى أسفل فيعود.', day(1, FULL, { n: 6 }));
+  $('centeropen').innerHTML =
+    fig('في رمضان', 'سؤال أمس أولًا، بالزرّين نفسيهما.', day(1, { hero: 'yesterday', lines: ['season', 'backup'], tiles: ['duha', 'hadith'] }, { n: 5 })) +
+    fig('في أيام العذر · آيفون', 'بلا صلوات ولا أذكار. ويبقى «أيام العذر» في الأعلى كما هو.', day(1, { hero: 'excused', rose: 1, lines: ['owed'] }, { n: 2, w: 1, ios: 1 })) +
+    fig('لا شيء ينتظر', 'اللسان خط ذهبي بلا عدد.', day(1, {}, { n: 0 }));
+  const land = (p) => dev(`${scene('left:56px;top:-84px;transform:scale(.86);' + (S.en ? '' : 'left:auto;right:56px;transform-origin:100% 0'))}<div class="side">${headRow()}<div class="goal">${esc(leftLine())}</div><div class="more">${LIST.story[1]()}${LIST.qada[1]()}</div><div class="tabw">${peek(6)}${tabs()}</div></div><div class="col">${drawer(FULL)}</div>`, { land: 1, nobar: 1, cls: 'wd2' }).replace('class="dev', `style="--p:${p}" class="dev`);
+  $('centerwide').innerHTML = fig('بالعرض، مغلق', '', land(0)) + fig('بالعرض، مفتوح', 'فوق عمود البطاقات وحده، والشجرة تبقى أمامك.', land(1));
+}
+{
+  let d = null;
+  const go = (el, p) => { el.classList.add('ease'); el.style.setProperty('--p', p); };
+  document.addEventListener('pointerdown', (e) => { const el = e.target.closest('.live'); if (el && !e.target.closest('.din')) d = { el, y: e.clientY, p: +el.style.getPropertyValue('--p'), h: el.getBoundingClientRect().height * 0.7, m: 0 }; });
+  document.addEventListener('pointermove', (e) => { if (!d) return; const dy = d.y - e.clientY; if (Math.abs(dy) > 4) d.m = 1; d.el.classList.remove('ease'); d.now = Math.max(0, Math.min(1, d.p + dy / d.h)); d.el.style.setProperty('--p', d.now); });
+  const end = (e) => { if (!d) return; const { el, p, now, m } = d; d = null; if (m) go(el, Math.abs(now - p) > 0.12 ? (now > p ? 1 : 0) : p); else if (e.target.closest?.('.peek')) go(el, 1); else if (e.target.closest?.('.dim')) go(el, 0); };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  document.addEventListener('click', (e) => { const el = e.target.closest('.live'); if (el && e.detail === 0 && e.target.closest('.peek')) go(el, 1); });
+}
+
+
+// ------------------------------------------------------------------ the drawings, before and after
+/** A drawing of the app (src/features/rewards/living/pictures.ts), painted after the page is written. */
+const pic = (w, h, call, css = '') => `<canvas class="pic" data-w="${w}" data-h="${h}" data-call='${JSON.stringify(call)}' style="width:${w}px;${css}" aria-hidden="true"></canvas>`;
+function paint() {
+  for (const c of document.querySelectorAll('canvas.pic')) {
+    const w = +c.dataset.w, h = +c.dataset.h, [name, ...args] = JSON.parse(c.dataset.call), k = 3;
+    c.width = w * k; c.height = h * k;
+    const x = c.getContext('2d'); x.scale(k, k);
+    const list = Tree.Pictures[name](...args);
+    drawShapes(x, S.light ? Tree.forDawn(list) : list, k);
+  }
+}
+const LEAF0 = 'M0,0 C6,-8 18,-9 26,0 C18,9 6,8 0,0 Z';
+/** Light mode as the app does it (`lc`); the round pictures (48) keep their night colours there. */
+const lc0 = (s) => (S.light ? s.replace(/#([0-9a-f]{6})([0-9a-f]{2})?"/gi, (_, c, a) => `${dawn(`#${c}`, a ? parseInt(a, 16) / 255 : 1)}"`) : s);
+const svg0 = (w, h, box, inner) => `<svg width="${w}" height="${h}" viewBox="${box}" fill="none" stroke-linecap="round" aria-hidden="true">${w === 48 ? inner : lc0(inner)}</svg>`;
+const petals0 = (x, y, k, a = '#F7B7C4') => `<g transform="translate(${x} ${y}) scale(${k})">${[0, 72, 144, 216, 288].map((d) => `<ellipse cy="-7" rx="4" ry="7" fill="${a}" transform="rotate(${d})"/>`).join('')}<circle r="3.5" fill="#F0CF85"/></g>`;
+const leaf0 = (x, y, r, k, c = '#8FD3AE') => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${k})" d="${LEAF0}" fill="${c}"/>`;
+/** The drawings as they are in the app today. */
+const OLD = {
+  qada: () => svg0(200, 70, '0 0 220 76', '<path d="M10 62C60 56 100 46 150 36" stroke="#7A6546" stroke-width="4"/><path d="M46 56c-2 8-6 11-10 12-4-4-3-10 2-13 2-2 6-2 8 1z" fill="#9C8A63"/><path d="M84 46l22 0m-6-5l6 5-6 5" stroke="#F0CF85" stroke-width="1.6"/><circle cx="160" cy="34" r="26" fill="#F0CF8533"/><path d="M146 40C152 24 172 20 186 28 176 42 158 46 146 40z" fill="#8FD3AE"/><path d="M146 40C160 34 172 30 186 28" stroke="#E2BD6B" stroke-width="2"/>'),
+  bud: (done) => svg0(22, 22, '0 0 24 24', done ? '<path d="M3 15C5 7 14 4 21 6 18 14 10 19 3 15z" fill="#8FD3AE"/><path d="M3 15c6-3 11-6 18-9" stroke="#E2BD6B" stroke-width="1.6"/>' : '<path d="M12 20c0-6-4-9-8-9 0 6 4 9 8 9z" fill="#9C8A63"/>'),
+  sprout: () => svg0(48, 48, '0 0 48 48', '<path d="M24,40 C24,32 24,26 24,20" stroke="#7A6546" stroke-width="2.4"/><path d="M24,22 C18,20 15,14 17,8 C22,10 26,15 24,22 Z" fill="#C7A86A"/><path d="M24,28 C30,27 34,23 34,17 C29,17 25,21 24,28 Z" fill="#6FA585"/>'),
+  new: () => svg0(48, 48, '0 0 52 52', '<path d="M10,30 C18,16 34,14 44,22 C34,34 18,36 10,30 Z" fill="#8FD3AE"/><path d="M10,30 C22,26 32,24 44,22" stroke="#1D5A43" stroke-width="1.2"/><path d="M20,26 l3,3 l6,-6" stroke="#0F2A20" stroke-width="2"/>'),
+  back: () => svg0(48, 48, '0 0 54 54', '<path d="M27,46 C27,38 27,32 27,26" stroke="#9A7F55" stroke-width="2.6"/><path d="M27,28 C19,26 15,18 18,10 C25,12 30,19 27,28 Z" fill="#8FD3AE"/><path d="M27,28 C23,22 21,16 18,10" stroke="#E2BD6B" stroke-width="1.8"/><path d="M27,34 C35,33 40,27 40,19 C33,19 28,25 27,34 Z" fill="#5FB08A"/>'),
+  sunnah: () => svg0(48, 48, '0 0 40 40', '<path d="M20,36 C20,28 20,22 20,16" stroke="#9A7F55" stroke-width="2.4"/><path d="M20,18 C14,16 11,10 13,4 C18,6 21,11 20,18 Z" fill="#8FD3AE"/><path d="M20,24 C25,23 28,19 28,14 C24,14 21,18 20,24 Z" fill="#C6F2D6"/><circle cx="28" cy="13" r="2.2" fill="#F0CF85"/>'),
+  story: (n, bud) => svg0(340, 150, '0 0 340 150', `<path d="M0,130 C70,122 120,104 170,90 C200,80 240,74 300,56" stroke="#7A6546" stroke-width="5"/>${leaf0(50, 126, -160, 1, '#3E8A66')}${leaf0(104, 110, 150, 1, '#3E8A66')}${leaf0(76, 118, -110, 1, '#7CC9A0')}${n === 1 && !bud ? petals0(172, 80, 2.3, '#F3C4B2') : Array.from({ length: n }, (_, i) => petals0(80 + i * 56, 106 - i * 13.4, 1.5, '#F3C4B2')).join('')}${bud ? `<path transform="translate(${80 + n * 56} ${106 - n * 13.4})" d="M0,-8 C5,-4 5,4 0,8 C-5,4 -5,-4 0,-8 Z" fill="#9BE3B8" opacity=".7"/>` : ''}`),
+  fruit: () => svg0(110, 110, '0 0 110 110', '<circle cx="55" cy="60" r="40" fill="#F2B65A33"/><circle cx="55" cy="62" r="26" fill="#E9AC54"/><path d="M55,36 C57,26 64,20 74,20" stroke="#6FBF8E" stroke-width="3"/><path d="M64,26 C70,18 80,18 86,24 C80,30 70,30 64,26 Z" fill="#5FB08A"/>'),
+  blossom: () => svg0(44, 44, '-22 -22 44 44', petals0(0, 0, 1.25)),
+  vine: (w, f) => { const y = (x) => 17 + 5 * Math.sin(x / 26), way = (to) => { let d = `M0 ${y(0)}`; for (let x = 4; x <= to; x += 4) d += `L${x} ${y(x).toFixed(1)}`; return d; }, g = w * f, n = Math.min(14, Math.floor(g / 22)); return svg0(w, 34, `0 0 ${w} 34`, `<path d="${way(w)}" stroke="#788C8266" stroke-width="3"/>${g > 2 ? `<path d="${way(g)}" stroke="#8FD3AE" stroke-width="3.5"/>` : ''}${Array.from({ length: n }, (_, i) => { const x = 10 + ((g - 14) * i) / Math.max(1, n - 1), up = i % 2 === 0, cy = y(x) + (up ? -5 : 5); return `<ellipse cx="${x}" cy="${cy}" rx="5.5" ry="2.6" fill="#8FD3AE" transform="rotate(${up ? -30 : 25} ${x} ${cy})"/>`; }).join('')}<circle cx="${Math.max(5, g)}" cy="${y(Math.max(5, g))}" r="4" fill="#F0CF85"/>`); },
+  grow: () => svg0(300, 225, '0 0 200 150', `<path d="M20 135H180" stroke="#5a4a32" stroke-width="2"/><path d="M45 135V118" stroke="#7FC79E" stroke-width="3"/>${leaf0(45, 124, -150, 0.5)}${leaf0(45, 122, -30, 0.5)}<path d="M70 120l14 0m-4-4 4 4-4 4" stroke="#F0CF85" stroke-width="1.4"/><path d="M140 135C139 118 139 104 140 86M140 110C130 104 124 98 120 90M140 104C150 98 156 92 160 84M140 96C138 88 139 80 142 72" stroke="#8A6A43" stroke-width="3"/>${leaf0(120, 90, -120, 0.7)}${leaf0(160, 84, -50, 0.7)}${leaf0(142, 72, -95, 0.6)}${leaf0(128, 100, -170, 0.5, '#E2BD6B')}<circle cx="146" cy="64" r="5" fill="#F7B7C4"/><circle cx="118" cy="82" r="4" fill="#F2B65A"/>`),
+  night: () => svg0(300, 225, '0 0 200 150', `<path d="M30 120 Q100 20 170 120" stroke="#F0CF8566" stroke-dasharray="3 5"/><circle cx="45" cy="98" r="14" fill="#1a2e40"/><path d="M50 92a8 8 0 1 0 0 12 6 6 0 0 1 0-12z" fill="#F0CF85"/><circle cx="100" cy="52" r="16" fill="#163128"/>${petals0(100, 52, 1)}<g transform="translate(155 98)"><circle r="14" fill="#2a2416"/><path d="M-8-5c3-1.5 5.5-1.5 8 0.5 2.5-2 5-2 8-0.5v11c-3-1.5-5.5-1.5-8 0.5-2.5-2-5-2-8-0.5zM0-4.5v11" stroke="#F0CF85" stroke-width="1.5"/></g>`),
+  place: () => svg0(300, 219, '0 0 342 250', `<ellipse cx="171" cy="125" rx="120" ry="80" stroke="#F0CF8559" stroke-dasharray="2 7"/><circle cx="171" cy="118" r="70" fill="#F0CF8522"/><path d="M171,64 C146,64 128,82 128,106 C128,138 171,172 171,172 C171,172 214,138 214,106 C214,82 196,64 171,64 Z" fill="#1E3A30" stroke="#F0CF85" stroke-width="2"/><circle cx="171" cy="106" r="14" fill="#F0CF85"/>${leaf0(70, 140, -30, 1, '#3E8A66')}${leaf0(266, 150, 200, 1, '#3E8A66')}${leaf0(92, 70, 20, 1, '#3E8A66')}${leaf0(240, 70, 150, 1)}${leaf0(54, 110, -10, 1)}`),
+  phone: () => svg0(300, 225, '0 0 200 150', `<rect x="45" y="10" width="110" height="130" rx="16" fill="#0d1f1a" stroke="#A9B5AE4d"/><rect x="57" y="22" width="40" height="5" rx="2.5" fill="#33443e"/><rect x="57" y="32" width="70" height="5" rx="2.5" fill="#33443e"/><rect x="57" y="42" width="55" height="5" rx="2.5" fill="#33443e"/><rect x="55" y="62" width="90" height="66" rx="12" fill="#163128" stroke="#F0CF8580"/><rect x="62" y="104" width="76" height="15" rx="7.5" fill="#F0CF85"/><circle cx="160" cy="30" r="14" fill="#1F4D3B"/><path d="M154 32a6 6 0 0 1 12 0v3h-12z M158 37h4" stroke="#F0CF85" stroke-width="1.6"/>`),
+  day: (st) => svg0(300, 74, '0 0 300 74', `<path d="M2 45C60 30 110 53 160 40C210 26 250 25 298 36" stroke="#8F6A3E" stroke-width="7"/>${st.map((s, i) => { const x = S.en ? 30 + i * 60 : 270 - i * 60, y = 27; return s === 'on' ? `<path transform="translate(${x} ${y}) scale(1.6)" d="M-6 3C-3-5 5-7 8-6 6 1 0 5-6 3z" fill="#BDF0D4"/>` : s === 'now' ? `<ellipse cx="${x}" cy="${y - 2}" rx="6.5" ry="9.5" fill="#F0CF85"/>` : `<path transform="translate(${x} ${y + 4}) scale(1.2)" d="M0 6C-5 1-4-4 0-7 4-4 5 1 0 6z" fill="${s === 'qada' ? '#E8CF98' : '#6E7F74'}"/>`; }).join('')}`),
+};
+/** Before beside after, on the app's own ground. */
+const pair = (title, note, a, b, h = '') => `<figure class="pair"><div class="ba" ${h ? `style="min-height:${h}px"` : ''}><div><small>${nw('قبل', 'Before')}</small>${a}</div><div class="now"><small>${nw('بعد', 'After')}</small>${b}</div></div><figcaption><b>${title}</b>${note}</figcaption></figure>`;
+const oldCard = (h, d) => h.replace(/<canvas class="pic"[^>]*><\/canvas>/g, '').replace('<div class="art">', `<div class="art">${d}`);
+const rows4 = () => [['maghrib', nw('أمس', 'Yesterday')], ['isha', nw('أمس', 'Yesterday')], ['fajr', nw('الجمعة ٢٥ ديسمبر', 'Friday 25 December')], ['asr', nw('الجمعة ٢٥ ديسمبر', 'Friday 25 December')]];
+function qadaSheet(done, old) {
+  const left = 4 - done;
+  const title = left ? (S.en ? tx(done ? 'qada.left_other' : 'qada.listTitle_other', { n: left }) : tx(`${done ? 'qada.left' : 'qada.listTitle'}_${left === 2 ? 'two' : left === 1 ? 'one' : 'few'}`, { n: num(left) })) : tx('qada.allDone');
+  const art = old ? OLD.qada() : pic(260, 68, ['qadaBranch', [0, 1, 2, 3].map((i) => (i < done ? 1 : 0))], S.en ? 'transform:scaleX(-1)' : '');
+  return `<div class="sheet qs"><i class="grab"></i><div class="qa">${art}</div><h3>${esc(title)}</h3>${done ? '' : `<p>${esc(old ? tx('qada.listBody') : nw('لا بأس، المهم أن تعود. قضاؤها يعيد الورقة الذابلة خضراء بعرق ذهبي.', 'It\'s okay; what matters is coming back. Making it up turns the wilted leaf green, with a golden vein.'))}</p>`}<div class="in">${rows4().map(([p, d], i) => `<div class="qr ${i < done ? 'ok' : ''}"><span class="qi">${old ? OLD.bud(i < done) : pic(48, 48, ['mark', i < done ? 'golden' : 'wilted'], 'width:36px')}</span><div><b>${P(p)}</b><small>${d}</small></div>${i < done ? ico('check', 20) : `<button class="gold">${esc(tx('today.qadaDone'))}</button>`}</div>`).join('')}</div></div>`;
+}
+function treeAt(day, w, h, scale, top) { return `<canvas class="growpic" data-day="${day}" data-k="${scale}" data-top="${top}" width="${w * 3}" height="${h * 3}" style="width:${w}px;height:${h}px" aria-hidden="true"></canvas>`; }
+const grown = {};
+function growPics() {
+  for (const c of document.querySelectorAll('canvas.growpic')) {
+    const key = `${c.dataset.day}${S.light}`;
+    if (!grown[key]) { const q = document.createElement('canvas'); q.width = 1170; q.height = 2370; const x = q.getContext('2d'); x.scale(3, 3); new Picture(Tree.buildLiving(Tree.sample(+c.dataset.day)), 3).draw(x, null); grown[key] = q; }
+    const x = c.getContext('2d'), k = +c.dataset.k; x.scale(3, 3); x.translate(c.width / 6, -c.dataset.top * k); x.scale(k, k); x.drawImage(grown[key], -195, 0, 390, 790);
+  }
+}
+/** The phone of the onboarding pictures, holding today's real prayer card. */
+const mini = (w) => `<div class="mini" style="zoom:${w / 200}"><i></i><i style="width:78%"></i><i style="width:60%"></i><div class="mc">${pic(366, 118, ['cardBranch', 0], 'width:188px;position:absolute;top:0;inset-inline-end:0' + (S.en ? ';transform:scaleX(-1)' : ''))}<b>${esc(tx('onb.cardArtTitle'))}</b><span>${ico('check', 13)}${esc(tx('card.prayed').replace('✓', '').trim())}</span></div></div>`;
+const jp = [[56, 40], [294, 118], [56, 196], [175, 292]];
+const journeyBox = (old) => {
+  const pts = S.en ? jp : jp.map(([x, y]) => [350 - x, y]);
+  const curve = (l) => l.map(([x, y], i) => (i ? `C${l[i - 1][0]},${(l[i - 1][1] + y) / 2} ${x},${(l[i - 1][1] + y) / 2} ${x},${y}` : `M${x},${y}`)).join(' ');
+  const line = old ? svg0(350, 340, '0 0 350 340', `<path d="${curve(pts)}" stroke="#9A7F55" stroke-width="3.2"/><path d="M${pts[3]}L${pts[3][0]} 340" stroke="#4D5A53" stroke-width="2.4" stroke-dasharray="3 7"/>${pts.slice(1).map((p, i) => leaf0((p[0] + pts[i][0]) / 2, (p[1] + pts[i][1]) / 2, i % 2 ? 40 : -140, 0.85, i % 2 ? '#BFEBD0' : '#8FD3AE')).join('')}`) : pic(350, 340, ['journeyVine', [...pts, [pts[3][0] + 1, 345]], 4]);
+  const names = S.en ? ['The Elephant', 'Joseph', 'Quraysh'] : ['أصحاب الفيل', 'يوسف', 'قريش'];
+  return `<div class="jb">${line}${pts.slice(0, 3).map(([x, y], i) => `<span class="jn" style="left:${x - 24}px;top:${y - 24}px">${old ? svg0(26, 26, '-13 -13 26 26', petals0(0, 0, 0.8)) : pic(44, 44, ['memoryBlossom'], 'width:40px')}</span><b style="top:${y - 13}px;${x < 175 ? 'left' : 'right'}:${(x < 175 ? x : 350 - x) + 32}px">${names[i]}</b>`).join('')}<div class="jt">${esc(tx('tonight.ready'))}</div></div>`;
+};
+const beats = (old) => `<div class="bts">${[0, 1].map((i) => `<div class="bt">${old ? svg0(20, 118, '0 0 20 118', `<path d="M10 0C13 30 13 50 10 59 7 70 7 95 10 118" stroke="#8F6E43" stroke-width="2.4"/><ellipse cx="${i ? 1.5 : 18.5}" cy="20" rx="2.6" ry="3.4" fill="#F0CF85"/><path d="${i ? 'M10 44C14 36 20 35 23 38 19 45 14 46 10 44Z' : 'M10 44C6 36 0 35-3 38 1 45 6 46 10 44Z'}" fill="#8FD3AE"/>`) : pic(30, 118, ['rail', 118, !!i])}<div class="box"><i style="width:36%"></i><i></i><i style="width:88%"></i><i style="width:60%"></i></div></div>`).join('')}</div>`;
+function graphics() {
+  const phone = (inner) => dev(`${scene('left:0;top:46px')}<div class="scrim"></div>${inner}`);
+  $('gqada').innerHTML = fig(nw('قبل', 'Before'), 'ورقة بنية بلا ملامح وسهم، ونقطة في كل صف.', phone(qadaSheet(0, 1))) + fig(nw('بعد', 'After'), 'لكل صلاة فائتة ورقة ذابلة على الغصن، كما هي على شجرتك.', phone(qadaSheet(0))) + fig('بعد قضاء اثنتين', 'كل «قضيت» تُحيي ورقة: تخضرّ وترتفع ويظهر عرقها الذهبي.', phone(qadaSheet(2)));
+  const swap = (h, k) => h.replace(/(<div class="med ">).*?(<\/div>)/, `$1${pic(48, 48, ['mark', k], 'width:42px')}$2`), old = (h, k) => h.replace(/(<div class="med ">).*?(<\/div>)/, `$1${OLD[k]()}$2`);
+  $('gcards').innerHTML = fig(nw('قبل', 'Before'), 'غصن خط واحد وورق مسطّح.', phone(oldCard(old(KINDS.comeback[2](), 'back'), branch(1)))) + fig(nw('بعد', 'After'), 'خشب بحُبيباته وورق بنصفه المضيء وزهر على سيقانه. الكلام والأزرار كما هي.', phone(swap(KINDS.comeback[2](), 'back'))) + fig('بعد «صليت»', 'الورقة الجديدة مضيئة بعرق ذهبي.', phone(swap(doneCard(false), 'new')));
+  const M = [['sprout', 'wilted', 'سُجّلت قضاءً', 'ورقة ذابلة، وليست ميتة'], ['sprout', 'bud', 'قبل نهاية الوقت', 'برعم ذهبي: صلاة لم تتفتح بعد'], ['back', 'back', 'فرصة العودة', 'الذابلة تحت، والجديدة فوقها'], ['new', 'new', 'بعد «صليت»', 'ورقة مضيئة وعليها ندى'], ['sunnah', 'sunnah', 'السنّة', 'غصين صغير بأربع أوراق']];
+  $('gmarks').innerHTML = M.map(([a, b, t, n]) => pair(t, n, `<div class="med big">${OLD[a]()}</div>`, `<div class="med big">${pic(48, 48, ['mark', b], 'width:60px')}</div>`)).join('');
+  $('gstory').innerHTML = pair('نهاية قصة من جزء واحد', '', OLD.story(1, 0), pic(340, 150, ['storyBranch', 1, false])) + pair('قصة قرأت منها جزأين', 'البرعم المغلق هو الجزء التالي.', OLD.story(2, 1), pic(340, 150, ['storyBranch', 2, true])) + pair('الغصن بجانب بطاقات القصة', '', beats(1), beats(0)) + pair('طريق القصص', 'الساق خشب مورق حتى قصة الليلة، ثم فرع رفيع عارٍ ينتظر.', journeyBox(1), journeyBox(0));
+  const W = 320;
+  $('gmem').innerHTML = pair('ثمرة إنجاز', 'حين تضغط ثمرة على شجرتك.', OLD.fruit(), pic(110, 110, ['memoryFruit', false], 'width:150px')) + pair('ثمرة الختمة', 'كانت مثل غيرها. صارت الرمانة نفسها التي على الشجرة.', OLD.fruit(), pic(110, 110, ['memoryFruit', true], 'width:150px')) + pair('زهرة قصة', '', OLD.blossom(), pic(44, 44, ['memoryBlossom'], 'width:64px'));
+  const flip = S.en ? '' : 'transform:scaleX(-1)', v = (f) => pic(W, 40, ['vine', W, f], flip), o = (f) => `<div style="${flip}">${OLD.vine(W, f)}</div>`;
+  $('gvine').innerHTML = pair('ساق السورة والختمة', 'أول القراءة، ثم نصفها، ثم تمامها وقد أزهرت.', `<div class="vs">${o(0.12)}${o(0.55)}${o(1)}</div>`, `<div class="vs">${v(0.12)}${v(0.55)}${v(1)}</div>`) + (() => { const st = ['on', 'qada', 'on', 'now', 'up']; return pair('ودجت «الغصن» وغصن اليوم', 'صلاة مؤداة، وفائتة، ومؤداة، والآن، ولم يحن وقتها.', `<div class="wg">${OLD.day(st)}</div>`, `<div class="wg">${pic(300, 74, ['dayBranch', st, !S.en])}</div>`); })();
+  $('gonb').innerHTML = pair('الشجرة تنمو', 'شجرة التطبيق الحقيقية: أول يوم، ثم بعد أشهر.', OLD.grow(), `<div class="gr">${treeAt(1, 130, 250, 0.72, 270)}${ico('go', 22, 'flip')}${treeAt(200, 230, 250, 0.44, 60)}</div>`) + pair('بطاقة الصلاة', 'هاتف فيه البطاقة الحقيقية. والرسم نفسه أصغر في صفحة التذكير.', OLD.phone(), mini(200)) + pair('قصة كل ليلة', 'من برعم إلى زهرة فوق كتاب مفتوح.', OLD.night(), pic(200, 150, ['nightStory'], 'width:300px;' + flip)) + pair('مكان الصلاة', 'علامة المكان تنبت من الأرض، وفي نافذتها أول نبتة.', OLD.place(), pic(342, 250, ['placePin'], 'width:310px'));
+}
+
 function next() {
+  graphics();
+  center();
   $('fastcards').innerHTML =
     fig('كل يوم في رمضان بعد العصر', 'السؤال نفسه، ومعه زرّ «أفطرت». يظهر حتى لو كانت هناك صلاة تنتظر القضاء.', LIST.fast[1]()) +
     fig('في اليوم التالي', 'إن لم تُجب أمس، يمكنك أن تجيب اليوم.', tc('lantern', nw('هل صمت أمس؟', 'Did you fast yesterday?'), nw('١٤ رمضان', '14 Ramadan'), { x: 1, acts: [tx('ramadan.fasted'), nw('أفطرت', 'I did not fast')] })) +
@@ -425,6 +558,7 @@ let drawn = '';
 const pics = {};
 function trees() {
   Tree.setScheme(S.light ? 'light' : 'night');
+  paint(); growPics();
   const key = S.light;
   if (!pics[key]) {
     const c = document.createElement('canvas'); c.width = 780; c.height = 1200;
@@ -491,6 +625,7 @@ window.scene = (name, o = {}) => {
   S.kind = p.find((x) => KINDS[x]) || 'adhan'; S.card = p.slice(1).find((x) => CARDS[x]) || 'reask'; S.lang = S.en ? 'en' : 'ar'; S.why = p.find((x) => OWES[x]) || null;
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('pickd', s.id === p[0]));
   draw();
+  if (p.includes('drag')) { const el = document.querySelector('.live'), r = el.getBoundingClientRect(), y = r.bottom - 60, fire = (k, dy) => el.querySelector('.peek').dispatchEvent(new PointerEvent(k, { bubbles: true, clientX: r.left + r.width / 2, clientY: y - dy })); fire('pointerdown', 0); fire('pointermove', 200); fire('pointermove', 420); if (!p.includes('hold')) fire('pointerup', 420); }
   if (p.includes('open')) document.querySelectorAll('#stage details').forEach((d) => { d.open = true; });
   if (p.includes('tab')) document.querySelectorAll('#stage [data-tab]:last-child').forEach((b) => b.click());
 };
@@ -498,7 +633,7 @@ window.scene = (name, o = {}) => {
 window.audit = () => [...(document.documentElement.scrollWidth > innerWidth || document.body.scrollWidth > innerWidth ? [`page ${document.body.scrollWidth} > ${innerWidth}: ${[...document.querySelectorAll('.pickd *')].filter((n) => !n.parentElement.closest('.dev') && n.getBoundingClientRect().left < -1).map((n) => n.className || n.tagName).slice(0, 5)}`] : []), ...audit1()];
 const audit1 = () => [...document.querySelectorAll('.pickd .dev')].flatMap((d) => {
   const D = d.getBoundingClientRect();
-  return [...d.querySelectorAll('button,header,b,strong,h3')].filter((n) => !n.closest('.body,.in,.more,.cols,.occ')).filter((n) => { const r = n.getBoundingClientRect(); return r.width && (r.top < D.top - 1 || r.bottom > D.bottom + 1 || r.left < D.left - 1 || r.right > D.right + 1 || n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline'); }).map((n) => `${d.className}: ${n.textContent.slice(0, 40)}`);
+  return [...d.querySelectorAll('button,header,b,strong,h3')].filter((n) => !n.closest('.body,.in,.more,.cols,.occ,.din,.drawer') && !n.matches('.peek')).filter((n) => { const r = n.getBoundingClientRect(); return r.width && (r.top < D.top - 1 || r.bottom > D.bottom + 1 || r.left < D.left - 1 || r.right > D.right + 1 || n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline'); }).map((n) => `${d.className}: ${n.textContent.slice(0, 40)}`);
 });
 window.seek = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => { const a = window.audit(); if (a.length) setTimeout(() => { throw new Error(`${S.kind} en${S.en} big${S.big}\n${a.join('\n')}`); }); window.lastAudit = a; ok(true); })));
 if (location.hash === '#shot') document.documentElement.classList.add('shot');

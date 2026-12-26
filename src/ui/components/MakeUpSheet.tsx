@@ -1,8 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { I18nManager, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { dayName, orderMissed, type MissedPrayer } from '@/features/habit/makeup';
 import { localizeDigits } from '@/lib/digits';
@@ -16,7 +15,10 @@ import { AppText } from '@/ui/components/AppText';
 import { CelebrationCard, takeCelebration } from '@/ui/components/CelebrationCard';
 import { TextButton } from '@/ui/components/Buttons';
 import { Sheet } from '@/ui/components/Sheet';
-import { colors, fonts, lc, makeStyles } from '@/ui/theme';
+import { qadaBranch } from '@/features/rewards/living/pictures';
+import { ShapeArt } from '@/ui/components/art/ShapeArt';
+import { TreeMark } from '@/ui/components/prayerCard/Medal';
+import { colors, fonts, makeStyles } from '@/ui/theme';
 
 type Props = {
   visible: boolean;
@@ -42,21 +44,24 @@ export function MakeUpSheet({ visible, hot, gate, today, onClose }: Props) {
 const ROW_STEP = 72;
 const Gap = () => <View style={styles.gap} />;
 
+const HEAD_BOX: [number, number] = [260, 68];
+
 function Bud({ done }: { done: boolean }) {
   return (
     <View style={[styles.bud, done && styles.budDone]}>
-      <Svg width={22} height={22} viewBox="0 0 24 24">
-        {done ? (
-          <>
-            <Path d="M3 15C5 7 14 4 21 6 18 14 10 19 3 15z" fill={lc('#8FD3AE')} />
-            <Path d="M3 15c6-3 11-6 18-9" stroke={lc('#E2BD6B')} strokeWidth={1.6} fill="none" />
-          </>
-        ) : (
-          <Path d="M12 20c0-6-4-9-8-9 0 6 4 9 8 9z" fill={lc('#9C8A63')} />
-        )}
-      </Svg>
+      <TreeMark kind={done ? 'golden' : 'wilted'} size={36} />
     </View>
   );
+}
+
+/** The list's branch: a leaf for each missed prayer (six at most, then in proportion), green once made up. */
+function HeadBranch({ rows, done }: { rows: MissedPrayer[]; done: Set<number> }) {
+  const n = Math.min(6, rows.length);
+  const green = Math.floor((done.size * n) / Math.max(1, rows.length));
+  const lives = Array.from({ length: n }, (_, i) => (rows.length <= 6 ? (done.has(rows[i].id) ? 1 : 0) : i < green ? 1 : 0));
+  const key = lives.join('');
+  const shapes = useMemo(() => qadaBranch([...key].map(Number)), [key]);
+  return <ShapeArt shapes={shapes} box={HEAD_BOX} width={260} height={68} mirror={!I18nManager.isRTL} />;
 }
 
 function List({ hot, gate, today, onClose }: Omit<Props, 'visible'>) {
@@ -134,16 +139,7 @@ function List({ hot, gate, today, onClose }: Omit<Props, 'visible'>) {
 
   return (
     <>
-      {side ? null : (
-      <Svg width={200} height={70} viewBox="0 0 220 76">
-        <Path d="M10 62C60 56 100 46 150 36" stroke={lc('#7A6546')} strokeWidth={4} fill="none" strokeLinecap="round" />
-        <Path d="M46 56c-2 8-6 11-10 12-4-4-3-10 2-13 2-2 6-2 8 1z" fill={lc('#9C8A63')} />
-        <Path d="M84 46l22 0m-6-5l6 5-6 5" stroke={lc('#F0CF85')} strokeWidth={1.6} fill="none" strokeLinecap="round" />
-        <Circle cx={160} cy={34} r={26} fill={lc('rgba(240,207,133,0.2)')} />
-        <Path d="M146 40C152 24 172 20 186 28 176 42 158 46 146 40z" fill={lc('#8FD3AE')} />
-        <Path d="M146 40C160 34 172 30 186 28" stroke={lc('#E2BD6B')} strokeWidth={2} fill="none" />
-      </Svg>
-      )}
+      {side ? null : <HeadBranch rows={rows} done={done} />}
       <AppText accessibilityRole="header" style={styles.title}>
         {title}
       </AppText>

@@ -162,7 +162,7 @@ object Overlay {
     frame.layoutDirection = if (ui.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
     val artW = if (side) ui.dp(250) else ViewGroup.LayoutParams.MATCH_PARENT
     val artH = ui.dp(if (side) 81 else 118)
-    frame.addView(branchBox(c, ui, p.kind, artH), FrameLayout.LayoutParams(artW, artH, Gravity.TOP or Gravity.END))
+    frame.addView(branchBox(c, ui, p.kind), FrameLayout.LayoutParams(artW, artH, Gravity.TOP or Gravity.END))
 
     val list = ui.column(gap = 10).apply { setPadding(ui.dp(18), ui.dp(12), ui.dp(18), ui.dp(if (side) 16 else 12)) }
     p.body.forEach { list.addView(it, it.layoutParams ?: LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
@@ -236,14 +236,8 @@ object Overlay {
     dismiss(c)
   }
 
-  /** The branch box: the drawing is whole, fading softly into the card at its bottom (D104). */
-  private fun branchBox(c: Context, ui: Ui, kind: Int, height: Int): FrameLayout {
-    val box = FrameLayout(c)
-    // The branch dissolves into the card body (D148): the art itself fades out (alpha mask), so there is no cut edge
-    // and no colour seam, whatever the card's colour is.
-    box.addView(ArtView(c, 366f, 118f, Arts.branch(kind), fadeFrom = 0.62f), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height))
-    return box
-  }
+  /** The living tree's branch over the card. It grows from the start side: mirrored when that is the left. */
+  private fun branchBox(c: Context, ui: Ui, kind: Int): View = ShapeView(c, "card$kind", mirror = !ui.rtl)
 
   /** Close the card if it is the one for this prayer (answered elsewhere). */
   fun dismissFor(c: Context, key: String) {
@@ -379,7 +373,7 @@ object Overlay {
   /** D-Comeback: the next adhan after a missed one. Gold-lit, with the verse from Hud 114. */
   private fun comebackParts(c: Context, ui: Ui, s: CardState): Parts {
     val e = s.e
-    val head = header(ui, ui.medallion(Arts.comeback(), 54f), e.str("comebackEyebrow"), e.str("comebackTitle"))
+    val head = header(ui, ui.picture("mark_back"), e.str("comebackEyebrow"), e.str("comebackTitle"))
     // «إيقاف» while the adhan plays, then nothing; the answers close the card.
     if (s.playing) {
       val stop = ui.stopButton(e.str("stop")) { AdhanPlaybackService.stop(c) }
@@ -407,7 +401,7 @@ object Overlay {
       background = ui.box(20, "#9BE3B8", 0.08f, "#9BE3B8", 0.4f)
       setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14))
     }
-    row.addView(ArtView(c, 40f, 40f, Arts.sunnahSprig()), LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
+    row.addView(ShapeView(c, "mark_sunnah"), LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
     val texts = ui.column(gap = 0)
     texts.addView(ui.text(o.getString("title"), 16f, "#F6F3EA", bold = true))
     val line = ui.text(o.getString("line"), 13f, "#C3CEC8")
@@ -523,7 +517,7 @@ object Overlay {
   /** D-FollowUp: «هل صليت العصر؟» with prayed / later / make up later. */
   private fun followUpParts(c: Context, ui: Ui, s: CardState): Parts {
     val e = s.e
-    val head = header(ui, ui.medallion(Arts.sprout(), 48f), e.str("subtitle"), e.str("title"))
+    val head = header(ui, ui.picture("mark_bud"), e.str("subtitle"), e.str("title"))
     val body = mutableListOf<View>()
     if (e.str("anchor").isNotEmpty()) body.add(ui.text(e.str("anchor"), 14f, "#B3BFB8", lineHeight = 1.7f))
     duas(c, ui, s, listOfNotNull(wudu(e)))?.let { body.add(it.first) }
@@ -858,7 +852,7 @@ object Overlay {
     val titleKey = if (qada) "qadaDoneTitle" else if (comeback) "comebackDoneTitle" else "doneTitle"
     val subKey = if (qada) "qadaDoneSub" else if (comeback) "comebackDoneSub" else "doneSub"
     val head = ui.row(gap = 12)
-    head.addView(ui.medallion(if (qada) Arts.sprout() else Arts.newLeaf(), if (qada) 48f else 52f), LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+    head.addView(ui.picture(if (qada) "mark_wilted" else "mark_new"), LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
     val titles = ui.column(gap = 0)
     titles.addView(ui.text(e.str(titleKey), 21f, "#F6F3EA", bold = true))
     titles.addView(ui.text(e.str(subKey), 14f, if (qada) "#EADBB6" else "#9BE3B8"))
@@ -947,6 +941,12 @@ object Overlay {
       background = iconCircle()
       val inner = if (vb >= 40f) (sizeDp * 0.9f).toInt() else (sizeDp * 0.5f).toInt()
       addView(ArtView(c, vb, vb, art), FrameLayout.LayoutParams(dp(inner), dp(inner), Gravity.CENTER))
+    }
+
+    /** The same round disc holding a drawing of the tree. */
+    fun picture(name: String) = FrameLayout(c).apply {
+      background = iconCircle()
+      addView(ShapeView(c, name), FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
     }
 
     /** ✕ on the answered card: a 44 dp target around a small glass circle. */

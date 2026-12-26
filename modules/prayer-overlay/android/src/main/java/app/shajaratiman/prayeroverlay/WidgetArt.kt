@@ -75,50 +75,24 @@ object WidgetArt {
   fun brightSky(phase: String) = phase == "dhuhr" || phase == "jumuah" || phase == "asr"
 
   /**
-   * «غصن اليوم»: the branch of the mockup across the widget with today's five prayers on it: a lit leaf = prayed,
-   * a gold bud = now, a quiet drop = missed or not yet. `states` are the emblem's leaves (on/now/qada/up), Fajr first.
+   * «غصن اليوم»: the tree's branch across the widget with today's five prayers on it. `states` are the emblem's leaves
+   * (on/now/qada/up), Fajr first. The wood stretches to the width; the prayers keep their shape.
    */
   fun branch(c: Context, wDp: Float, states: List<String>, rtl: Boolean, k: Float = 1f): Bitmap {
-    val (b, cv, box) = canvas(c, wDp, 56f * k, 0f)
-    val w = box.width()
-    val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    val sx = w / 300f
-    val sy = px(c, 1.35f) * k
-    val ty = px(c, 13f) * k
-    fun x(v: Float) = v * sx
-    fun y(v: Float) = v * sy + ty
-    val line = Path().apply {
-      moveTo(x(2f), y(24f))
-      cubicTo(x(60f), y(13f), x(110f), y(30f), x(160f), y(20f))
-      cubicTo(x(210f), y(10f), x(250f), y(9f), x(298f), y(17f))
-    }
-    p.style = Paint.Style.STROKE
-    p.strokeCap = Paint.Cap.ROUND
-    p.strokeWidth = px(c, 7f) * k
-    p.shader = LinearGradient(0f, 0f, w, 0f, intArrayOf(colT("#6B4A2A"), colT("#B58750"), colT("#6B4A2A")), null, Shader.TileMode.CLAMP)
-    cv.drawPath(line, p)
-    p.shader = null
-    val measure = android.graphics.PathMeasure(line, false)
-    val at = FloatArray(2)
-    fun yAt(px: Float): Float {
-      var best = Float.MAX_VALUE
-      var found = y(20f)
-      for (i in 0..80) {
-        measure.getPosTan(measure.length * i / 80f, at, null)
-        val gap = kotlin.math.abs(at[0] - px)
-        if (gap < best) { best = gap; found = at[1] }
-      }
-      return found
-    }
-    states.forEachIndexed { i, s ->
-      val colIdx = if (rtl) 4 - i else i
-      val cx = w * (colIdx + 0.5f) / 5f
-      val state = s
-      val size = px(c, if (state == "on" || state == "now") 32f else 22f) * k
+    val (b, cv, box) = canvas(c, wDp, 64f * k, 0f)
+    val sx = box.width() / 300f
+    val s = box.height() / 74f
+    cv.save()
+    cv.scale(sx, s)
+    Shapes.draw(c, cv, "dayWood")
+    cv.restore()
+    states.forEachIndexed { i, state ->
+      // The centre of the prayer's place, as in pictures.ts.
+      val x = 30f + 60f * (if (rtl) 4 - i else i)
       cv.save()
-      cv.translate(cx, yAt(cx) - size * 0.46f)
-      cv.scale(size / 18f, size / 18f)
-      drawMark(cv, state, colT("#BDF0D4"), colT("#6E7F74"))
+      cv.translate(x * sx - x * s, 0f)
+      cv.scale(s, s)
+      Shapes.draw(c, cv, "day_${if (state == "on" || state == "now" || state == "qada") state else "up"}_${i}_${if (rtl) "r" else "l"}")
       cv.restore()
     }
     return b

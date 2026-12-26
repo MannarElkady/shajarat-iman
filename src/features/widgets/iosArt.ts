@@ -21,12 +21,17 @@ import {
   type SkTypefaceFontProvider,
 } from 'react-native-skia';
 
+import { forDawn } from '@/features/rewards/living/dawn';
+import { dayMark, daySlot, dayWood } from '@/features/rewards/living/pictures';
+import { drawShapes } from '@/features/rewards/paint';
+import type { Shape } from '@/features/rewards/shapes';
+
 import type { Art, Leaf, Weight } from './iosModel';
 
 /** Pictures are painted at this many pixels per point. */
 const RES = 3;
 /** Change when a drawing changes: a picture already saved under its name is not painted again. */
-const VERSION = 3;
+const VERSION = 4;
 
 const FONTS: Record<Weight, number> = {
   regular: require('../../../modules/prayer-overlay/android/src/main/res/font/plex_regular.ttf'),
@@ -160,41 +165,21 @@ function drawMark(cv: SkCanvas, state: Leaf, lit: string, quiet: string) {
   }
 }
 
-/** The branch across the widget with today's five prayers on it. */
-function drawBranch(cv: SkCanvas, w: number, states: Leaf[], rtl: boolean, light: boolean) {
+/** The tree's branch across the widget with today's five prayers on it, as `WidgetArt.kt` draws it. */
+function drawBranch(cv: SkCanvas, w: number, h: number, states: Leaf[], rtl: boolean, light: boolean) {
+  const tone = (list: Shape[]) => (light ? forDawn(list) : list);
   const sx = w / 300;
-  const x = (v: number) => v * sx;
-  const y = (v: number) => v * 1.35 + 13;
-  const d = `M${x(2)} ${y(24)}C${x(60)} ${y(13)} ${x(110)} ${y(30)} ${x(160)} ${y(20)}C${x(210)} ${y(10)} ${x(250)} ${y(9)} ${x(298)} ${y(17)}`;
-  const wood = stroke('#6B4A2A', 7);
-  wood.setShader(Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: w, y: 0 }, (light ? ['#5C3F22', '#8A6436', '#5C3F22'] : ['#6B4A2A', '#B58750', '#6B4A2A']).map(color), null, TileMode.Clamp));
-  cv.drawPath(path(d), wood);
-  // The height of the two curves at a place across.
-  const yAt = (px: number) => {
-    const curves = [[[2, 24], [60, 13], [110, 30], [160, 20]], [[160, 20], [210, 10], [250, 9], [298, 17]]];
-    let best = Infinity;
-    let found = y(20);
-    for (const [p0, p1, p2, p3] of curves) {
-      for (let i = 0; i <= 40; i++) {
-        const t = i / 40;
-        const u = 1 - t;
-        const at = (n: number) => u * u * u * p0[n] + 3 * u * u * t * p1[n] + 3 * u * t * t * p2[n] + t * t * t * p3[n];
-        const gap = Math.abs(x(at(0)) - px);
-        if (gap < best) {
-          best = gap;
-          found = y(at(1));
-        }
-      }
-    }
-    return found;
-  };
+  const k = h / 74;
+  cv.save();
+  cv.scale(sx, k);
+  drawShapes(cv, tone(dayWood()));
+  cv.restore();
   states.forEach((state, i) => {
-    const cx = (w * ((rtl ? 4 - i : i) + 0.5)) / 5;
-    const size = state === 'on' || state === 'now' ? 32 : 22;
+    const x = daySlot(i, rtl);
     cv.save();
-    cv.translate(cx, yAt(cx) - size * 0.46);
-    cv.scale(size / 18, size / 18);
-    drawMark(cv, state, light ? '#2F7D57' : '#BDF0D4', light ? '#9AA89F' : '#6E7F74');
+    cv.translate(x * sx - x * k, 0);
+    cv.scale(k, k);
+    drawShapes(cv, tone(dayMark(i, state === 'on' || state === 'now' || state === 'qada' ? state : 'up', rtl)));
     cv.restore();
   });
 }
@@ -317,8 +302,8 @@ async function paint(art: Art, light: boolean): Promise<{ png: string; w: number
     };
   } else if (art.kind === 'branch') {
     w = art.width;
-    h = 56;
-    draw = (cv) => drawBranch(cv, w, art.states, art.rtl, light);
+    h = 64;
+    draw = (cv) => drawBranch(cv, w, h, art.states, art.rtl, light);
   } else if (art.kind === 'sky') {
     w = 338;
     h = 158;

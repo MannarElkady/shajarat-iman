@@ -13,7 +13,7 @@ import { AppText } from '@/ui/components/AppText';
 import { fonts, makeStyles } from '@/ui/theme';
 
 import { CardFrame, useSideways } from './CardFrame';
-import { Medal, type MedalIcon } from './Medal';
+import { Medal, Sprig, type MedalIcon } from './Medal';
 import { UndoLine } from './UndoLine';
 
 export type CardStatus = 'prayed' | 'late' | 'qada_pending';
@@ -82,7 +82,7 @@ export function PrayerCard({ entry, comeback, progress, onStop, onClose, onAnswe
     setAnswered(status);
     onAnswer(status);
   };
-  const icon: MedalIcon = answered ? (qada ? 'sprout' : 'leaf') : comeback || followUpKind ? 'sprout' : entry.kind === 'anchor' || entry.kind === 'nafl' ? 'clock' : 'speaker';
+  const icon: MedalIcon = answered ? (qada ? 'wilted' : 'new') : comeback ? 'back' : followUpKind ? 'bud' : entry.kind === 'anchor' || entry.kind === 'nafl' ? 'clock' : 'speaker';
   const leave = () => {
     onStop();
     onClose();
@@ -179,8 +179,11 @@ export function PrayerCard({ entry, comeback, progress, onStop, onClose, onAnswe
           }}
           style={cardStyles.sunnah}
         >
-          <AppText style={cardStyles.duaTitle}>{c.title}</AppText>
-          <AppText style={cardStyles.meta}>{ticked.includes(c.key) ? `✓ ${s.sunnahDone}` : c.line}</AppText>
+          <Sprig />
+          <View style={cardStyles.titles}>
+            <AppText style={cardStyles.duaTitle}>{c.title}</AppText>
+            <AppText style={cardStyles.meta}>{ticked.includes(c.key) ? `✓ ${s.sunnahDone}` : c.line}</AppText>
+          </View>
         </Pressable>
       ))}
       {sunnah.length ? <AppText style={cardStyles.foot}>{s.sunnahHint}</AppText> : null}
@@ -213,7 +216,7 @@ export function PrayerCard({ entry, comeback, progress, onStop, onClose, onAnswe
   return (
     <CardFrame
       onRequestClose={leave}
-      newLeaf={!!answered && !qada}
+      branch={answered && !qada ? 2 : comeback ? 1 : 0}
       header={header}
       body={body}
       buttons={buttons}
@@ -332,7 +335,7 @@ export const cardStyles = makeStyles(() =>
     meta: { fontSize: 12, lineHeight: 19, color: '#B3BFB8' },
     doneSub: { fontSize: 14, lineHeight: 22, color: '#9BE3B8' },
     doneSubQada: { fontSize: 14, lineHeight: 22, color: '#EADBB6' },
-    sunnah: { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(155,227,184,0.4)', backgroundColor: 'rgba(155,227,184,0.08)' },
+    sunnah: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(155,227,184,0.4)', backgroundColor: 'rgba(155,227,184,0.08)' },
     strip: {
       flexDirection: 'row',
       alignItems: 'center',

@@ -328,7 +328,7 @@
   "qada": {
     "chip": "Make up",
     "sheetTitle": "{{prayer}} prayer — its time has passed",
-    "sheetBody": "It's okay; what matters is coming back. Making it up turns the bud into a green leaf with a golden vein.",
+    "sheetBody": "It's okay; what matters is coming back. Making it up turns the wilted leaf green, with a golden vein.",
     "sheetDone": "I made up {{prayer}}",
     "listTitle_one": "You missed a prayer",
     "listTitle_other": "You missed {{n}} prayers",
@@ -337,7 +337,7 @@
     "doneAllConfirm": "Confirm: I made up all {{n}}",
     "left_one": "One prayer left",
     "left_other": "{{n}} prayers left",
-    "listBody": "It's okay; what matters is coming back. Making it up turns the bud into a green leaf with a golden vein.",
+    "listBody": "It's okay; what matters is coming back. Making it up turns the wilted leaf green, with a golden vein.",
     "today": "Today",
     "yesterday": "Yesterday",
     "why": "To open tonight's story",
@@ -1521,5 +1521,14 @@
     "alarmsSub": "The full adhan, from iOS 26.1",
     "activities": "Live Activities",
     "activitiesSub": "The next prayer on the lock screen"
+  },
+  "center": {
+    "title": "Waiting for you",
+    "today": "From today",
+    "empty": "Nothing is waiting now",
+    "open": "Open",
+    "waiting": "waiting",
+    "now": "Its time is now",
+    "remove": "Remove for today"
   }
 }

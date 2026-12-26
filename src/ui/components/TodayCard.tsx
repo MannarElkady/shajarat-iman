@@ -12,7 +12,7 @@ import { ForwardIcon } from '@/ui/components/Icons';
 import { colors, fonts, lc, makeStyles } from '@/ui/theme';
 
 /** The design page's line pictures. */
-const PICTURES = {
+export const PICTURES = {
   book: 'M2 5c3-1.5 6-1.5 10 1 4-2.5 7-2.5 10-1v14c-3-1.5-6-1.5-10 1-4-2.5-7-2.5-10-1zM12 6v14',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
   makeUp: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5',
@@ -24,9 +24,10 @@ const PICTURES = {
   season: 'M12 21v-8M12 13c-3-1-4-4-3-7 1 1 2 1 3-2 1 3 2 3 3 2 1 3 0 6-3 7zM5 21h14',
 };
 
-export type TodayAction = { label: string; onPress: () => void; a11y?: string };
+/** `opens`: it leads to another page or sheet, so «ما ينتظرك» closes first. */
+export type TodayAction = { label: string; onPress: () => void; a11y?: string; opens?: boolean };
 
-type Props = {
+export type TodayCardProps = {
   picture: keyof typeof PICTURES;
   title: string;
   sub?: string;
@@ -55,7 +56,7 @@ function Gold({ action, style }: { action: TodayAction; style?: object }) {
   );
 }
 
-export function TodayCard({ picture, title, sub, hot, onPress, onClose, closeLabel, one, acts, foot }: Props) {
+export function TodayCard({ picture, title, sub, hot, onPress, onClose, closeLabel, one, acts, foot }: TodayCardProps) {
   const { t } = useTranslation();
   const inside = (
     <>

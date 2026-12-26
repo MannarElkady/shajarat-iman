@@ -1,15 +1,28 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { GestureDetector, useNativeGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { backupDue } from '@/features/backup/reminder';
-import { pickContextCard } from '@/features/habit/contextCard';
+import { todaysPopups, type PopupKey } from '@/features/habit/center';
+import { removedToday, removeToday } from '@/features/habit/centerRepo';
+import { splitCards, type ContextKind } from '@/features/habit/contextCard';
+import { DEFAULT_PAUSE_ASK, PAUSE_ASK_KEY } from '@/features/habit/pauseAsk';
+import { getDailyHadith } from '@/features/hadith/dailySettings';
+import { getHadith, type HeenRecord } from '@/features/hadith/heen';
+import { label } from '@/features/hadith/text';
+import { hadithOfDay } from '@/features/hadith/today';
+import { getCardPrefs } from '@/features/prayer/cardPrefsRepo';
+import { setExcused } from '@/state/excused';
+import { useCenterPan } from '@/ui/components/center/CenterDrawer';
+import { centerProgress, useCenterStore, type CenterCard, type CenterTile } from '@/ui/components/center/store';
 import { firstMissed } from '@/features/habit/makeup';
 import { getSetting, setSetting } from '@/db/settingsRepo';
-import { TodayCard } from '@/ui/components/TodayCard';
+import { TodayCard, type TodayCardProps } from '@/ui/components/TodayCard';
 import { TAB_BAR_HEIGHT, useTodaySides } from '@/ui/components/todayLayout';
 import { forTheMonth, openSpell } from '@/features/ramadan/owed';
 import { endSpell, fasted as recordFasted, loadFastLog, loadSummary, reviewedYear } from '@/features/ramadan/owedRepo';
@@ -28,7 +41,7 @@ import { recKey, remainingToday, toRecords } from '@/features/habit/ladder';
 import { seasonKey } from '@/features/habit/season';
 import type { Anchor } from '@/features/habit/anchors';
 import { findDay, prayerState } from '@/features/prayer/times';
-import { getAzkarDone } from '@/features/azkar/azkarRepo';
+import { getAzkar, getAzkarDone } from '@/features/azkar/azkarRepo';
 import { buildHistory } from '@/features/rewards/history';
 import { syncMilestones, treeExtras } from '@/features/rewards/milestonesRepo';
 import { blossomRows } from '@/features/story/storyRepo';
@@ -73,6 +86,10 @@ const NO_FASTS: never[] = [];
 /** Where the text under the ring starts, and the room kept for the floating tab bar (D102). */
 const BELOW_TOP = 528;
 const TAB_BAR_ROOM = 96;
+/** The handle of «ما ينتظرك» on top of the tab bar. */
+const HANDLE_ROOM = 12;
+/** Sideways the handle sits over the end of the column of cards, which stops above it. */
+const HANDLE_ROOM_SIDE = 34;
 /** Sideways: the part of the 390-wide scene that must be on screen, from the top of the ring to the roots. */
 const SCENE_TOP = 100;
 const SCENE_BOTTOM = 565;
@@ -131,7 +148,7 @@ export default function TodayScreen() {
   // as one picture, so the tree is never small on a big screen. Phones keep their own width at scale 1.
   const { side, column, edge } = useTodaySides();
   const wide = width >= 600;
-  const designH = BELOW_TOP + belowH + TAB_BAR_ROOM;
+  const designH = BELOW_TOP + belowH + TAB_BAR_ROOM + HANDLE_ROOM;
   const tabletScale = Math.max(1, Math.min((width * 0.92) / 390, (height - insets.top - insets.bottom) / designH, 2.2));
   const frameW = wide || side ? 390 : width;
   // Sideways the scene keeps its own drawing and is scaled into the space beside the column.
@@ -423,22 +440,27 @@ export default function TodayScreen() {
     backupClosed,
     now,
   );
-  // At most one context card (08 §Today).
-  const card = pickContextCard({
-    qada: !!nextQada,
-    ramadanAsk: !!ramQuestion,
-    iftar: iftarDue,
-    eid: eidDue,
-    spell: spellDue,
-    fast: fastDue,
-    fastYesterday: yesterdayDue,
-    fastReview: reviewDue,
-    fastQada: owedDue,
-    weekly: !!week,
-    invite: !!invitation,
-    season: seasonDue,
-    backup: backupRemind,
-  });
+  // Every due card (08 §Today): the first goes under the tree, the others wait in «ما ينتظرك».
+  const reviewOpen = reviewDue || (reviewSeen === dayKey && ram.phase !== 'ramadan' && unanswered > 0 && reviewedYear() !== month?.year);
+  const { top: card, rest: waiting } = splitCards(
+    {
+      qada: !!nextQada,
+      ramadanAsk: !!ramQuestion,
+      iftar: iftarDue,
+      eid: eidDue,
+      spell: spellDue,
+      fast: fastDue,
+      fastYesterday: yesterdayDue,
+      fastReview: reviewOpen,
+      fastQada: owedDue,
+      weekly: !!week,
+      invite: !!invitation,
+      season: seasonDue,
+      backup: backupRemind,
+    },
+    // The Eid review, once opened today, only waits with the others.
+    reviewSeen === dayKey ? ['fastReview'] : [],
+  );
   /** ✕ or «تم»: the week gets its row and the card goes away for this week. */
   const closeWeek = (helped: Parameters<typeof saveReflection>[0]['helped'], step: StepChip | null) => {
     saveReflection({
@@ -462,6 +484,229 @@ export default function TodayScreen() {
         anchor: loadAnchors().find((a) => a.prayer === step.prayer) ?? null,
       });
   };
+  /** What each card says and does, wherever it is drawn. `opens`: it leads away from Today. */
+  const cardProps = (kind: ContextKind): TodayCardProps | null => {
+    switch (kind) {
+      case 'qada':
+        // D145: ONE card that exists only while a prayer is waiting for make-up; it opens the make-up sheet.
+        return nextQada
+          ? {
+              picture: 'makeUp',
+              title: t('today.qadaRecord'),
+              sub: qadaCardSub(),
+              one: { label: t('today.qadaRecordBtn'), a11y: t('today.qadaRecord'), opens: true, onPress: () => setMakeUp({ hot: firstMissed(qada)!.id, gate: false }) },
+            }
+          : null;
+      case 'backup':
+        return {
+          picture: 'save',
+          title: t('backup.remindTitle'),
+          sub: t('backup.remindSub'),
+          onClose: () => {
+            setSetting('backupClosed', now);
+            setBackupClosed(now);
+          },
+          acts: [{ label: t('backup.save'), opens: true, onPress: () => router.push('/settings/backup') }],
+        };
+      case 'ramadanAsk':
+        return ramQuestion
+          ? {
+              picture: 'moon',
+              hot: true,
+              title: t(ramQuestion.kind === 'start' ? 'ramadan.askStart' : 'ramadan.askEnd'),
+              acts: [
+                { label: t('ramadan.seen'), onPress: () => answerRamadan(true) },
+                { label: t('ramadan.notSeen'), onPress: () => answerRamadan(false) },
+              ],
+            }
+          : null;
+      case 'iftar':
+        return { picture: 'lantern', hot: true, title: t('ramadan.iftarTitle'), sub: t('ramadan.iftarDua') };
+      case 'eid':
+        return { picture: 'moon', hot: true, title: t('ramadan.eidTitle'), sub: t('ramadan.eidSub', { n: localizeDigits(fasts.filter((d) => d >= dayKeyBack(dayKey, 31)).length, digits) }) };
+      case 'spell':
+        return spell
+          ? {
+              picture: 'lantern',
+              title: t('fasting.spellTitle', { n: localizeDigits(spell.day, digits) }),
+              sub: t('fasting.spellSub', { n: localizeDigits(spell.day, digits) }),
+              one: {
+                label: t('fasting.spellBack'),
+                onPress: () => {
+                  endSpell(dayKey);
+                  fastChanged();
+                },
+              },
+            }
+          : null;
+      case 'fast':
+      case 'fastYesterday': {
+        const date = kind === 'fast' ? dayKey : yesterday;
+        return {
+          picture: 'lantern',
+          hot: kind === 'fast',
+          title: t(kind === 'fast' ? 'ramadan.fastTitle' : 'fasting.yesterday'),
+          sub: kind === 'fast' ? t('ramadan.fastSub') : t('fasting.yesterdaySub', { n: localizeDigits(yesterdayFast?.day ?? 0, digits) }),
+          onClose:
+            kind === 'fast'
+              ? undefined
+              : () => {
+                  setSetting('fastSkip', yesterday);
+                  setFastSkip(yesterday);
+                },
+          acts: [
+            {
+              label: t('ramadan.fasted'),
+              onPress: () => {
+                recordFasted(date);
+                fastChanged();
+              },
+            },
+            { label: t('fasting.didNot'), opens: true, onPress: () => setFastSheet([date]) },
+          ],
+          foot: kind === 'fast' ? t('fasting.ate') : undefined,
+        };
+      }
+      case 'fastReview':
+        return {
+          picture: 'lantern',
+          title: t('fasting.reviewCard'),
+          sub: t('fasting.reviewCardSub', { n: localizeDigits(unanswered, digits) }),
+          onPress: () => {
+            setSetting('fastReviewSeen', dayKey);
+            setReviewSeen(dayKey);
+            router.push('/fasting/review' as never);
+          },
+        };
+      case 'fastQada':
+        return {
+          picture: 'lantern',
+          title: fasting.sum.qada
+            ? t(fasting.sum.qada === 1 ? 'fasting.leftOne' : 'fasting.leftTitle', { n: localizeDigits(fasting.sum.qada, digits) })
+            : t('fasting.fidyaTitle', { n: localizeDigits(fasting.sum.fidya, digits) }),
+          sub: t('fasting.leftSub'),
+          onPress: () => router.push('/fasting' as never),
+        };
+      case 'weekly':
+        // D-Weekly (priority 2, D90): one card on Friday after Dhuhr; ✕ skips this week.
+        return week
+          ? {
+              picture: 'leaf',
+              title: weeklyLine(t, week.numbers, week.lighter, language, digits),
+              sub: seasonDue ? t('season.card') : undefined,
+              onClose: () => closeWeek([], null),
+              closeLabel: t('weekly.skipWeek'),
+              acts: [{ label: t('weekly.button'), opens: true, onPress: () => setWeeklyOpen(true) }],
+            }
+          : null;
+      case 'invite':
+        // D2 context card (priority 2): the growth loop.
+        return invitation
+          ? {
+              picture: 'sprout',
+              hot: true,
+              title: invitation.kind === 'fard' ? t('invite.card', { prayer: name(invitation.prayer) }) : t('invite.sunnahCard', { name: t(`sunnah.name.${invitation.key}`) }),
+              onPress: () => setInviteOpen(true),
+            }
+          : null;
+      case 'season':
+        return { picture: 'season', title: t('season.card'), onPress: () => router.push('/season') };
+    }
+  };
+
+  // «من اليوم»: today's pop-ups that are still waiting.
+  const [removedTick, setRemovedTick] = useState(0);
+  useFocusEffect(useCallback(() => setRemovedTick((n) => n + 1), []));
+  const popups = useMemo(
+    () =>
+      todaysPopups({
+        now: minute * 60_000,
+        day,
+        paused,
+        azkar: getAzkar(),
+        azkarDone,
+        hadith: getDailyHadith(),
+        askTime: getSetting<string>(PAUSE_ASK_KEY, DEFAULT_PAUSE_ASK),
+        nafl: getCardPrefs().naflOff
+          ? []
+          : NAFL.filter((k) => sunnahUnlocked.includes(k)).flatMap((key) => {
+              const n = naflInfo(key);
+              return n ? [{ key, from: n.w.remindAt, to: n.w.end, done: n.done }] : [];
+            }),
+        removed: removedToday(dayKey),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [minute, day, paused, azkarDone, sunnahDone, sunnahUnlocked, removedTick, dayKey],
+  );
+  const hadithId = popups.tiles.includes('hadith') ? hadithOfDay(dayKey).id : null;
+  const [hadith, setHadith] = useState<{ id: string; rec: HeenRecord } | null>(null);
+  useEffect(() => {
+    if (!hadithId) return;
+    let live = true;
+    void getHadith(hadithId).then((rec) => live && rec && setHadith({ id: hadithId, rec }));
+    return () => {
+      live = false;
+    };
+  }, [hadithId]);
+  const remove = (key: string) => {
+    removeToday(dayKey, key);
+    setRemovedTick((n) => n + 1);
+  };
+  const tileOf = (key: PopupKey): CenterTile | null => {
+    const onRemove = () => remove(key);
+    if (key === 'azkar_morning' || key === 'azkar_evening') {
+      const time = key === 'azkar_morning' ? 'morning' : 'evening';
+      return { key, title: t(`azkar.${time}`), sub: t(`azkar.${time}Title`), onOpen: () => router.push(`/azkar?time=${time}` as never), onRemove };
+    }
+    if (key === 'hadith') {
+      if (!hadith || hadith.id !== hadithId) return null;
+      const rec = language === 'en' && hadith.rec.en?.x ? hadith.rec.en : hadith.rec;
+      return { key, title: t('dailyHadith.title'), text: rec.x, sub: label(rec.k), onOpen: () => router.push(`/hadith/h/${hadith.id}` as never), onRemove };
+    }
+    return { key, title: t(key === 'sunnah_duha' ? 'nafl.duhaTitle' : 'nafl.qiyamTitle'), sub: t('center.now'), onOpen: () => setNaflOpen(key), onRemove };
+  };
+  const centerCards = (): CenterCard[] => {
+    const list: CenterCard[] = waiting.flatMap((key) => {
+      const p = cardProps(key);
+      // A card with one button that leads away opens it from its row too.
+      return p ? [{ ...p, key, open: p.onPress ?? (p.one?.opens ? p.one.onPress : undefined) }] : [];
+    });
+    // «هل انتهت أيام العذر؟» is asked here as well, with its own two answers.
+    if (popups.excusedAsk)
+      list.unshift({
+        key: 'excused',
+        picture: 'sprout',
+        rose: true,
+        title: t('excusedCard.title'),
+        sub: t('excusedCard.note'),
+        acts: [
+          {
+            label: t('excusedCard.yes'),
+            onPress: () => {
+              setExcused(false);
+              remove('excused');
+            },
+          },
+          { label: t('excusedCard.no'), onPress: () => remove('excused') },
+        ],
+      });
+    return list;
+  };
+
+  // The drawer is drawn above the tab bar; a swipe up on Today (from the end of a tall page) opens it too.
+  const setCenter = useCenterStore((s) => s.set);
+  useLayoutEffect(() => {
+    setCenter(inFront ? { cards: centerCards(), tiles: popups.tiles.map(tileOf).filter((x): x is CenterTile => !!x) } : null);
+  });
+  const atEnd = useSharedValue(true);
+  const pageScroll = useNativeGesture({});
+  const pageSwipe = useCenterPan({ height, ready: atEnd, simultaneousWith: pageScroll });
+  const pageGesture = useSimultaneousGestures(pageScroll, pageSwipe);
+  // The tree lifts and settles back as the drawer rises.
+  const lift = useAnimatedStyle(() => {
+    const p = side ? 0 : centerProgress.get();
+    return { transform: [{ translateY: -70 * p }, { scale: 1 - 0.07 * p }] };
+  });
   // On Friday the countdown runs to Jumu'ah (the mosque time if set, D94).
   const nextAt = state.next && state.next.prayer === 'dhuhr' && friday ? friday.at : state.next?.at;
   const remaining = nextAt !== undefined ? Math.round((nextAt - now) / 1000) : null;
@@ -498,143 +743,8 @@ export default function TodayScreen() {
       <TravelCard />
       {status === 'ready' ? <StoryCard onMakeUp={makeUpForStory} /> : null}
 
-      {card === 'qada' && nextQada ? (
-        // D145: ONE card that exists only while a prayer is waiting for make-up; it opens the make-up sheet.
-        <TodayCard
-          picture="makeUp"
-          title={t('today.qadaRecord')}
-          sub={qadaCardSub()}
-          one={{ label: t('today.qadaRecordBtn'), a11y: t('today.qadaRecord'), onPress: () => setMakeUp({ hot: firstMissed(qada)!.id, gate: false }) }}
-        />
-      ) : null}
-
-      {card === 'backup' ? (
-        <TodayCard
-          picture="save"
-          title={t('backup.remindTitle')}
-          sub={t('backup.remindSub')}
-          onClose={() => {
-            setSetting('backupClosed', now);
-            setBackupClosed(now);
-          }}
-          acts={[{ label: t('backup.save'), onPress: () => router.push('/settings/backup') }]}
-        />
-      ) : null}
-
-      {card === 'ramadanAsk' && ramQuestion ? (
-        <TodayCard
-          picture="moon"
-          hot
-          title={t(ramQuestion.kind === 'start' ? 'ramadan.askStart' : 'ramadan.askEnd')}
-          acts={[
-            { label: t('ramadan.seen'), onPress: () => answerRamadan(true) },
-            { label: t('ramadan.notSeen'), onPress: () => answerRamadan(false) },
-          ]}
-        />
-      ) : null}
-
-      {card === 'iftar' ? <TodayCard picture="lantern" hot title={t('ramadan.iftarTitle')} sub={t('ramadan.iftarDua')} /> : null}
-
-      {card === 'eid' ? (
-        <TodayCard
-          picture="moon"
-          hot
-          title={t('ramadan.eidTitle')}
-          sub={t('ramadan.eidSub', { n: localizeDigits(fasts.filter((d) => d >= dayKeyBack(dayKey, 31)).length, digits) })}
-        />
-      ) : null}
-
-      {card === 'spell' && spell ? (
-        <TodayCard
-          picture="lantern"
-          title={t('fasting.spellTitle', { n: localizeDigits(spell.day, digits) })}
-          sub={t('fasting.spellSub', { n: localizeDigits(spell.day, digits) })}
-          one={{
-            label: t('fasting.spellBack'),
-            onPress: () => {
-              endSpell(dayKey);
-              fastChanged();
-            },
-          }}
-        />
-      ) : null}
-
-      {card === 'fast' || card === 'fastYesterday' ? (
-        <TodayCard
-          picture="lantern"
-          hot={card === 'fast'}
-          title={t(card === 'fast' ? 'ramadan.fastTitle' : 'fasting.yesterday')}
-          sub={card === 'fast' ? t('ramadan.fastSub') : t('fasting.yesterdaySub', { n: localizeDigits(yesterdayFast?.day ?? 0, digits) })}
-          onClose={
-            card === 'fast'
-              ? undefined
-              : () => {
-                  setSetting('fastSkip', yesterday);
-                  setFastSkip(yesterday);
-                }
-          }
-          acts={[
-            {
-              label: t('ramadan.fasted'),
-              onPress: () => {
-                recordFasted(card === 'fast' ? dayKey : yesterday);
-                fastChanged();
-              },
-            },
-            { label: t('fasting.didNot'), onPress: () => setFastSheet([card === 'fast' ? dayKey : yesterday]) },
-          ]}
-          foot={card === 'fast' ? t('fasting.ate') : undefined}
-        />
-      ) : null}
-
-      {card === 'fastReview' ? (
-        <TodayCard
-          picture="lantern"
-          title={t('fasting.reviewCard')}
-          sub={t('fasting.reviewCardSub', { n: localizeDigits(unanswered, digits) })}
-          onPress={() => {
-            setSetting('fastReviewSeen', dayKey);
-            setReviewSeen(dayKey);
-            router.push('/fasting/review' as never);
-          }}
-        />
-      ) : null}
-
-      {card === 'fastQada' ? (
-        <TodayCard
-          picture="lantern"
-          title={
-            fasting.sum.qada
-              ? t(fasting.sum.qada === 1 ? 'fasting.leftOne' : 'fasting.leftTitle', { n: localizeDigits(fasting.sum.qada, digits) })
-              : t('fasting.fidyaTitle', { n: localizeDigits(fasting.sum.fidya, digits) })
-          }
-          sub={t('fasting.leftSub')}
-          onPress={() => router.push('/fasting' as never)}
-        />
-      ) : null}
-
-      {card === 'weekly' && week ? (
-        // D-Weekly (priority 2, D90): one card on Friday after Dhuhr; ✕ skips this week.
-        <TodayCard
-          picture="leaf"
-          title={weeklyLine(t, week.numbers, week.lighter, language, digits)}
-          sub={seasonDue ? t('season.card') : undefined}
-          onClose={() => closeWeek([], null)}
-          closeLabel={t('weekly.skipWeek')}
-          acts={[{ label: t('weekly.button'), onPress: () => setWeeklyOpen(true) }]}
-        />
-      ) : null}
+      {card && cardProps(card) ? <TodayCard key={card} {...cardProps(card)!} /> : null}
       {thanks && !card ? <TodayCard picture="leaf" title={t('weekly.thanks')} /> : null}
-      {card === 'invite' && invitation ? (
-        // D2 context card (priority 2): the growth loop.
-        <TodayCard
-          picture="sprout"
-          hot
-          title={invitation.kind === 'fard' ? t('invite.card', { prayer: name(invitation.prayer) }) : t('invite.sunnahCard', { name: t(`sunnah.name.${invitation.key}`) })}
-          onPress={() => setInviteOpen(true)}
-        />
-      ) : null}
-      {card === 'season' ? <TodayCard picture="season" title={t('season.card')} onPress={() => router.push('/season')} /> : null}
     </>
   );
   const headerParts = (
@@ -657,7 +767,17 @@ export default function TodayScreen() {
 
   return (
     <ScreenBackground narrow={false}>
-      <ScrollView showsVerticalScrollIndicator={false} overScrollMode="never" bounces={false} contentContainerStyle={{ height: contentH }}>
+      <GestureDetector gesture={pageGesture}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
+        bounces={false}
+        contentContainerStyle={{ height: contentH }}
+        scrollEventThrottle={32}
+        onScroll={(e) => atEnd.set(e.nativeEvent.contentOffset.y >= contentH - e.nativeEvent.layoutMeasurement.height - 4)}
+        onLayout={(e) => atEnd.set(contentH <= e.nativeEvent.layout.height + 4)}
+      >
+        <Animated.View style={[StyleSheet.absoluteFill, lift]} pointerEvents="box-none">
         {season ? (
           // The soft morning light of a season day (D-Season).
           <Svg width="100%" height={420} style={styles.seasonLight} pointerEvents="none">
@@ -727,12 +847,14 @@ export default function TodayScreen() {
             </View>
           )}
         </View>
+        </Animated.View>
       </ScrollView>
+      </GestureDetector>
 
       {ram.phase === 'ramadan' ? <RamadanSky width={width} top={insets.top - 6} /> : null}
       {side ? (
         // The column beside the scene: date, chips, goal line, the cards (they scroll on their own); the tab bar is under it.
-        <View style={[styles.column, { width: column, end: edge, top: insets.top + 8, bottom: insets.bottom + TAB_BAR_HEIGHT + 14 }]}>
+        <View style={[styles.column, { width: column, end: edge, top: insets.top + 8, bottom: insets.bottom + TAB_BAR_HEIGHT + 14 + HANDLE_ROOM_SIDE }]}>
           <View style={styles.columnHeader}>
             {headerParts}
           </View>

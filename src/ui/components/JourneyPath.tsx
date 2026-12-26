@@ -1,7 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { I18nManager, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
-import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 
 import { SURAHS } from '@/features/quran/content';
 import { ayahKey } from '@/features/quran/mushaf';
@@ -13,7 +12,9 @@ import { pluralForm } from '@/lib/plural';
 import { useAppStore } from '@/state/appStore';
 import { AppText } from '@/ui/components/AppText';
 import { BookIcon, LockIcon } from '@/ui/components/Icons';
-import { colors, fonts, lc, makeStyles } from '@/ui/theme';
+import { journeyVine, memoryBlossom } from '@/features/rewards/living/pictures';
+import { ShapeArt } from '@/ui/components/art/ShapeArt';
+import { colors, fonts, makeStyles } from '@/ui/theme';
 
 type Props = {
   units: StoryUnit[];
@@ -39,19 +40,11 @@ type Row = {
   node: ReactNode;
 };
 
-const PETALS = [0, 72, 144, 216, 288];
+const BLOSSOM = memoryBlossom();
+const BLOSSOM_BOX: [number, number] = [44, 44];
 
 function Flower({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="-13 -13 26 26">
-      {PETALS.map((a) => (
-        <G key={a} rotation={a}>
-          <Ellipse cx={0} cy={-5} rx={3.4} ry={5} fill={colors.blossom} />
-        </G>
-      ))}
-      <Circle r={2} fill={colors.gold} />
-    </Svg>
-  );
+  return <ShapeArt shapes={BLOSSOM} box={BLOSSOM_BOX} width={size} height={size} />;
 }
 
 /** The story path (D-Journey, D-JourneyWeekend): finished blossoms, tonight's card, the next lock. */
@@ -81,7 +74,7 @@ export function JourneyPath({ units, track, revealed, read, dayName, onRead, onS
       node: (
         <Pressable accessibilityRole="button" onPress={() => onStory(u, 1)} style={[styles.node, end && styles.nodeEnd]}>
           <View style={[styles.done, { width: circle, height: circle, borderRadius: circle / 2 }]}>
-            <Flower size={circle * 0.54} />
+            <Flower size={circle * 0.83} />
           </View>
           <View style={[styles.nodeText, end && styles.textEnd]}>
             <AppText style={styles.doneTitle}>{title(u)}</AppText>
@@ -236,17 +229,13 @@ export function JourneyPath({ units, track, revealed, read, dayName, onRead, onS
     });
     top += row.height;
   }
-  const curve = (list: { x: number; y: number }[]) =>
-    list
-      .map((p, i) => {
-        if (i === 0) return `M${p.x},${p.y}`;
-        const q = list[i - 1];
-        const mid = (q.y + p.y) / 2;
-        return `C${q.x},${mid} ${p.x},${mid} ${p.x},${p.y}`;
-      })
-      .join(' ');
-  const solid = points.slice(0, done.length + 1);
-  const dashed = points.slice(done.length);
+  // Wood up to tonight's card (leafy), a thin bare shoot after it.
+  const reached = Math.min(points.length, done.length + 1);
+  const vine = journeyVine(
+    points.map((p): [number, number] => [p.x, p.y]),
+    reached,
+  );
+  const vineBox: [number, number] = [width, Math.max(1, top)];
 
   // Open with tonight's card in view and a little of the path above it. Redone when the visible
   // height changes (the weekend note) as well as when the path grows.
@@ -275,17 +264,8 @@ export function JourneyPath({ units, track, revealed, read, dayName, onRead, onS
       onContentSizeChange={showCurrent}
     >
       <View style={{ height: top }}>
-        {/* SVG coordinates are physical: left to right in both languages. */}
-        <Svg width={width} height={top} style={styles.vine} pointerEvents="none">
-          <Path d={curve(points)} stroke={colors.gold} strokeWidth={6} fill="none" opacity={0.14} />
-          <Path d={curve(solid)} stroke={lc('#9A7F55')} strokeWidth={long ? 4 : 3.2} fill="none" strokeLinecap="round" />
-          <Path d={curve(dashed)} stroke={lc('#4D5A53')} strokeWidth={2.4} fill="none" strokeDasharray="3 7" strokeLinecap="round" />
-          {solid.slice(1).map((p, i) => (
-            <G key={i} x={(p.x + solid[i].x) / 2} y={(p.y + solid[i].y) / 2} rotation={i % 2 ? 40 : -140}>
-              <Path d="M0,0 C5,-8 15,-9 22,0 C15,9 5,8 0,0 Z" fill={i % 2 ? colors.leafLight : colors.leaf} />
-            </G>
-          ))}
-        </Svg>
+        {/* Drawing coordinates are physical: left to right in both languages. */}
+        <ShapeArt shapes={vine} box={vineBox} width={width} height={Math.max(1, top)} style={styles.vine} />
         {rows.map((row) => (
           <View key={row.key} style={[styles.row, { height: row.height }]}>
             {row.node}

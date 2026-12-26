@@ -1,10 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Defs, Ellipse, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 
 import { loadSurah, SURAHS } from '@/features/quran/content';
 import { asbabFor } from '@/features/story/asbab';
@@ -27,9 +26,11 @@ import { CelebrationCard, takeCelebration } from '@/ui/components/CelebrationCar
 import { GoldButton } from '@/ui/components/Buttons';
 import { ChevronIcon } from '@/ui/components/Icons';
 import { ScreenBackground } from '@/ui/components/ScreenBackground';
+import { rail } from '@/features/rewards/living/pictures';
+import { ShapeArt } from '@/ui/components/art/ShapeArt';
 import { StoryHadith } from '@/ui/components/StoryHadith';
 import { StoryHeader } from '@/ui/components/StoryHeader';
-import { colors, fonts, lc, makeStyles, lcs } from '@/ui/theme';
+import { colors, fonts, makeStyles, lcs } from '@/ui/theme';
 
 /** Longer card texts are cut to 4 lines with «اقرأ المزيد». */
 const LONG = 220;
@@ -52,40 +53,16 @@ type CardProps = {
 };
 
 /**
- * D140: the side of the story is a real, thin branch (was a straight line): a gently wavy stem shading gold-brown,
- * a bud on a short twig at each beat and a small leaf on alternating sides. Each card draws its own piece; every
- * piece starts and ends on the centre line, so the pieces join into one branch.
+ * D140: the side of the story is a real, thin branch with a gold bud at each beat and a leaf on alternating sides.
+ * Each card draws its own piece; every piece starts and ends on the centre line, so the pieces join into one branch.
  */
 function BranchRail({ flip }: { flip: boolean }) {
   const [h, setH] = useState(0);
-  const len = h; // the rail reaches into the 14 dp gap to the next card (marginBottom -14), so the pieces join
-  let stem = '';
-  for (let y = 0; y <= len; y += 4) {
-    const x = 10 + 2.4 * Math.sin((y / len) * Math.PI * 2);
-    stem += `${y === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)} `;
-  }
-  const side = flip ? -1 : 1;
+  const shapes = useMemo(() => (h ? rail(h, flip) : null), [h, flip]);
+  const box = useMemo<[number, number]>(() => [30, h], [h]);
   return (
     <View style={styles.rail} onLayout={(e) => setH(Math.round(e.nativeEvent.layout.height))} pointerEvents="none">
-      {h > 0 ? (
-        <Svg width={20} height={len} style={styles.railSvg}>
-          <Defs>
-            <SvgGradient id="stem" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={lc('#B8925A')} />
-              <Stop offset="1" stopColor={lc('#6B4F2F')} />
-            </SvgGradient>
-          </Defs>
-          <Path d={stem} stroke="url(#stem)" strokeWidth={2.4} strokeLinecap="round" fill="none" />
-          {/* the twig and the bud where the dot was */}
-          <Path d={`M${10 + 1.5 * side} 25 C${10 + 4 * side} 23 ${10 + 6 * side} 22 ${10 + 8 * side} 21`} stroke={lc('#8A6A43')} strokeWidth={1.3} strokeLinecap="round" fill="none" />
-          <Ellipse cx={10 + 8.5 * side} cy={20} rx={2.6} ry={3.4} fill={colors.gold} />
-          {/* a small leaf on the other side */}
-          <Path
-            d={`M10 44 C${10 - 4 * side} 36 ${10 - 10 * side} 35 ${10 - 13 * side} 38 C${10 - 9 * side} 45 ${10 - 4 * side} 46 10 44 Z`}
-            fill={colors.leaf}
-          />
-        </Svg>
-      ) : null}
+      {shapes ? <ShapeArt shapes={shapes} box={box} width={30} height={h} style={styles.railSvg} /> : null}
     </View>
   );
 }
@@ -386,7 +363,7 @@ const styles = makeStyles(() =>
     },
     beatRow: { flexDirection: 'row', gap: 8 },
     rail: { width: 20, marginBottom: -14 },
-    railSvg: { position: 'absolute', top: 0, left: 0 },
+    railSvg: { position: 'absolute', top: 0, left: -5 },
     railLine: {
       position: 'absolute',
       top: 0,

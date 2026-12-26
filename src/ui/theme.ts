@@ -36,6 +36,10 @@ const darkColors = {
   borderMuted: 'rgba(169,181,174,0.25)',
   hairline: 'rgba(169,181,174,0.12)',
   star: '#E6F0EB',
+
+  // «ما ينتظرك»: the drawer's solid ground, and the same colour faded out (over its branch).
+  drawer: '#10201B',
+  drawerClear: 'rgba(16,32,27,0)',
 } as const;
 
 // ---------------------------------------------------------------------------------------------

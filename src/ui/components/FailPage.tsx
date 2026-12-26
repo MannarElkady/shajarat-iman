@@ -32,7 +32,7 @@ export function FailPage({ what, detail, onRetry }: { what: 'app' | 'page'; deta
     <View style={styles.page}>
       {/* The layout that normally sets this is what failed. */}
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
-      <Medal icon="sprout" />
+      <Medal icon="sunnah" />
       <Text accessibilityRole="header" style={styles.title}>
         {t(what === 'app' ? 'fail.app' : 'fail.page')}
       </Text>

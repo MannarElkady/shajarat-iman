@@ -1,10 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePathname } from 'expo-router';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/ui/components/AppText';
+import { Crown, RISE } from '@/ui/components/center/Crown';
+import { useCenterStore } from '@/ui/components/center/store';
 import { useTodaySides } from '@/ui/components/todayLayout';
 import { colors, fonts, gradients, makeStyles } from '@/ui/theme';
 
@@ -19,10 +21,20 @@ export function GlassTabBar({ children, style, ...props }: ComponentProps<typeof
   const { width } = useWindowDimensions();
   const onToday = usePathname() === '/';
   const inColumn = side && onToday ? { paddingStart: width - column - edge, paddingEnd: edge, paddingBottom: 8 + insets.bottom } : null;
+  // While Today holds the drawer «ما ينتظرك», the bar grows its arch: one outline, drawn behind the tabs.
+  const crowned = useCenterStore((s) => !!s.content);
+  const [size, setSize] = useState({ width: 0, height: 0 });
   // expo-router's TabList merges its own row/space-between style; ours must come last.
   return (
     <View {...props} pointerEvents="box-none" style={[style, styles.bar, { paddingBottom: 14 + insets.bottom }, inColumn]}>
-      <View style={styles.capsule}>{children}</View>
+      <View style={[styles.capsule, crowned && size.width > 0 && styles.crowned]} onLayout={(e) => setSize(e.nativeEvent.layout)}>
+        {crowned && size.width > 0 ? (
+          <View style={styles.crown} pointerEvents="none">
+            <Crown width={size.width} height={size.height} />
+          </View>
+        ) : null}
+        {children}
+      </View>
     </View>
   );
 }
@@ -75,6 +87,10 @@ const styles = makeStyles(() =>
       shadowRadius: 12,
       shadowOffset: { width: 0, height: 6 },
     },
+    // The crown draws the bar's ground and line itself; only the shadow stays.
+    crowned: { backgroundColor: 'transparent', borderColor: 'transparent', elevation: 0, shadowOpacity: 0, boxShadow: '0px 6px 12px rgba(0,0,0,0.4)' },
+    // Inside the border, so one step out on every side.
+    crown: { position: 'absolute', top: -RISE - 1, left: -1 },
     tab: {
       minWidth: 96,
       height: 48,

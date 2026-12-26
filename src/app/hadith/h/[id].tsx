@@ -4,8 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { removeToday } from '@/features/habit/centerRepo';
 import { getHadith, type HeenRecord } from '@/features/hadith/heen';
 import { getCategory, getItem } from '@/features/hadith/heenIndex';
+import { hadithOfDay } from '@/features/hadith/today';
+import { localDayKey } from '@/lib/dates';
 import { useAppStore } from '@/state/appStore';
 import { AppText } from '@/ui/components/AppText';
 import { HeenView } from '@/ui/components/HeenView';
@@ -20,6 +23,11 @@ export default function HadithScreen() {
   const language = useAppStore((s) => s.language);
   const hid = String(id);
   const item = getItem(hid);
+  // Today's hadith, once opened, leaves «ما ينتظرك».
+  useEffect(() => {
+    const today = localDayKey(new Date());
+    if (hadithOfDay(today).id === hid) removeToday(today, 'hadith');
+  }, [hid]);
   const [rec, setRec] = useState<{ id: string; rec: HeenRecord | null } | null>(null);
   useEffect(() => {
     let live = true;
