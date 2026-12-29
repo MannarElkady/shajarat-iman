@@ -1524,11 +1524,13 @@
   },
   "center": {
     "title": "Waiting for you",
-    "today": "From today",
     "empty": "Nothing is waiting now",
-    "open": "Open",
     "waiting": "waiting",
     "now": "Its time is now",
-    "remove": "Remove for today"
+    "remove": "Remove for today",
+    "duhaSub": "Two rakaat or more once the sun has risen",
+    "qiyamSub": "The last third of the night is a time of answered prayers",
+    "untilMaghrib": "Until Maghrib {{time}}",
+    "jumuahTitle": "It’s Friday"
   }
 }

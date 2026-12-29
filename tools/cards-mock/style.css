@@ -390,3 +390,43 @@ canvas.pic{display:block;height:auto}
 .cown{display:grid;justify-items:center;padding:18px 16px 16px;border-radius:24px;border:1px solid var(--gold4);background:var(--cardHot);color:var(--gold)}.cown strong{font-size:46px;line-height:1.15}.cown b{color:var(--ink);font-size:17px}.cown small{font-size:13px;color:var(--mut)}.cown .gb{margin-top:14px;width:100%;height:50px;border:0;border-radius:25px;background:var(--goldB);color:var(--onGold);font-weight:700;font-size:16.5px}
 .cp h4{margin:6px 4px -4px;font-size:15px;color:var(--gold)}.clist{border-radius:20px;border:1px solid var(--line);background:var(--cardS)}.clist>div{display:flex;align-items:center;gap:12px;padding:9px 16px}.clist>div+div{border-top:1px solid var(--line)}.clist span{flex:1}.clist b,.clist small{display:block}.clist small{font-size:12.5px;color:var(--mut)}.clist em{font-style:normal;font-size:13px;color:var(--gold)}
 .cbad{flex:1 1 0;display:grid;place-items:center;color:var(--mut);outline:1.5px dashed var(--rose);outline-offset:-4px;border-radius:22px}.ccut{flex:1 1 0;overflow:hidden;display:grid;gap:12px;align-content:start}
+
+/* A card of its own for everything in «ما ينتظرك» */
+.uqd .scene{transform-origin:0 0}.uqd .pill{transform:scale(var(--k))}
+.uqd .hrow{position:absolute;top:44px;inset-inline:16px}.uqd .low{position:absolute;inset-inline:20px;display:grid;gap:8px;opacity:calc(1 - var(--p))}.uqd .low .goal{justify-self:center}
+.uqd>.tabs{position:absolute;box-sizing:border-box;width:320px;left:50%;transform:translateX(-50%);bottom:22px;justify-content:space-between;background:none;border-color:transparent;z-index:3}.uqd>.peek{bottom:76px}
+.glow path{stroke:var(--gold);stroke-width:1.8;filter:drop-shadow(0 0 7px var(--gold))}
+.dev .ul canvas{position:static;-webkit-mask:none;mask:none;display:block}
+.ul{display:grid;gap:10px}.ul b{display:block;font-size:calc(16px*var(--fs));line-height:1.45;color:var(--strong);text-wrap:balance}.ul small{display:block;font-size:calc(13px*var(--fs));line-height:1.5;color:var(--ink)}
+.uac{display:flex;gap:8px;margin-top:8px}.uac>*{flex:1;min-height:44px;padding:4px 10px;font-size:calc(14.5px*var(--fs))}.uac .glass{background:var(--pill)}
+.ubg{position:absolute;inset:0}.ugo{position:absolute;inset-inline-end:14px;top:14px;color:var(--strong);opacity:.8}
+.ul .tx{color:var(--strong)}.ul .tx svg{width:28px;height:28px;padding:6px;border-radius:50%;background:var(--pill)}
+.uboard{padding:14px 18px 22px!important}.uboard .lab{margin:18px 6px 8px}
+/* أ */
+.ua{position:relative;min-height:124px;border-radius:26px;overflow:hidden;background:linear-gradient(var(--a),var(--b));border:1px solid color-mix(in srgb,var(--t) 45%,transparent);display:grid;grid-template-columns:minmax(0,1fr) 124px;align-items:center}
+.ua.now{border:2px solid var(--gold)}
+.ua .utx{position:relative;grid-area:1/1;padding:14px 16px;padding-inline-end:4px}.ua .uob{position:relative;grid-area:1/2;justify-self:center;align-self:end;margin-bottom:6px}
+.ua:has(.uac) .uob{align-self:center}.ua .uac .gold,.ua .uac .glass{padding:4px 8px}
+/* ب */
+.ubl{grid-template-columns:1fr 1fr;gap:18px 12px;align-items:start}
+.ub{position:relative;text-align:center}.ub.wide{grid-column:1/-1}
+.uwin{position:relative;height:136px;margin-bottom:8px;border-radius:50% 50% 20px 20px/62% 62% 20px 20px;overflow:hidden;background:linear-gradient(var(--a),var(--b));border:2px solid color-mix(in srgb,var(--t) 60%,transparent);display:grid;place-items:end center;padding-bottom:6px}
+.wide .uwin{height:176px;border-radius:50% 50% 24px 24px/78% 78% 24px 24px}.ub.now .uwin{border-color:var(--gold);box-shadow:0 0 0 4px var(--gold1),0 0 18px var(--gold4)}
+.uwin .pic{position:relative!important}.ub .uwin .ubg .pic{position:absolute!important;inset:0}.ub .uac{flex-direction:column}.wide .uac{flex-direction:row}
+.ub small{color:var(--mut)}.ub .tx{top:88px;inset-inline-end:2px}.wide .tx{top:126px}
+/* ج */
+.ucl{position:relative;gap:12px;padding-inline-start:6px}
+.ucl::before{content:"";position:absolute;inset-block:-6px 24px;inset-inline-start:40px;width:5px;border-radius:3px;background:linear-gradient(90deg,#6E5638,#B0915F,#6E5638)}
+.uc{position:relative;display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:0;min-height:84px}
+.uc .utx{position:relative;margin-inline-start:-14px;padding:12px 28px 12px 14px;padding-inline:28px 40px;border:1px solid color-mix(in srgb,var(--t) 38%,transparent);background:color-mix(in srgb,var(--t) 11%,var(--dr));min-height:70px;display:grid;align-content:center;border-start-end-radius:26px;border-end-end-radius:26px;border-start-start-radius:8px;border-end-start-radius:8px}
+.uc .umd{position:relative;z-index:1;width:86px;height:86px;padding:3px;background:color-mix(in srgb,var(--t) 75%,#6E5638)}.uc .umd>div{width:100%;height:100%;display:grid;place-items:center;overflow:hidden;background:linear-gradient(var(--a),var(--b))}
+.uc.now .umd{background:var(--gold);box-shadow:0 0 16px var(--gold4)}.uc.now .utx{border-color:var(--gold)}
+.uc .umd,.uc .umd>div{border-radius:50%}
+.f1 .umd,.f1 .umd>div{border-radius:50% 50% 16px 16px}.f2 .umd,.f2 .umd>div{border-radius:50% 12px 50% 12px}.f3 .umd,.f3 .umd>div{border-radius:26px}.f4 .umd,.f4 .umd>div{border-radius:12px 50% 50% 50%}.f5 .umd,.f5 .umd>div{border-radius:50% 50% 50% 12px}
+.uc .ugo{top:calc(50% - 10px)}
+.uempty{padding:0!important}.uempty .drawer{position:static;transform:none;max-height:none}
+.pill.cd{position:absolute}
+.obj{overflow:visible}.obj .pic{max-width:none}
+.ua{grid-template-columns:minmax(0,1fr) 128px}.ua:has(.tx) .uob,.ua:has(.ugo) .uob{margin-inline-end:20px}
+.ucl::before{display:none}.ustem{position:absolute;top:-10px;inset-inline-start:19px;width:60px}.dev .ustem .pic{height:auto}
+.obj{display:grid;place-items:center}.ua .uob{align-self:center;margin-bottom:0}

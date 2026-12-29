@@ -96,3 +96,4 @@ export function sample(day: number, add: Extra[] = [], o: { juz?: number; missed
   };
 }
 export * as Pictures from '@/features/rewards/living/pictures';
+export * as Scenes from '@/features/rewards/living/scenes';

@@ -30,6 +30,11 @@ export function jumuahAt(day: DayTimes, mosque: string | null): number {
 /** The moment Jumu'ah is over: after it, an unanswered Friday Dhuhr is named «الظهر» again. */
 export const jumuahEnds = (day: DayTimes, mosque: string | null) => jumuahAt(day, mosque) + JUMUAH_LENGTH_MIN * MIN;
 
+const HOUR = 60 * MIN;
+
+/** «ساعة الإجابة»: the last hour before Maghrib of a Friday. */
+export const fridayHour = (day: DayTimes) => ({ from: day.maghrib - HOUR, to: day.maghrib });
+
 /** The Friday reminder time (D93), or null when it would fall before Fajr. */
 export function reminderAt(day: DayTimes, mosque: string | null): number | null {
   const at = jumuahAt(day, mosque) - REMINDER_BEFORE_MIN * MIN;

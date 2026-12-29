@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 
 import i18n from '@/i18n';
 import type { DayTimes } from '@/features/prayer/types';
-import { ramadanState } from '@/features/ramadan/ramadan';
+import { ramadanState, suhoorAt } from '@/features/ramadan/ramadan';
 import { getSuhoorMin, loadRamadanCtx } from '@/features/ramadan/ramadanRepo';
 
 const PREFIX = 'suhoor|';
@@ -20,7 +20,7 @@ export async function scheduleSuhoor(days: DayTimes[], lang: 'ar' | 'en', paused
   // The saved days start last month, so look from now.
   for (const d of days.filter((d) => d.fajr > now).slice(0, 4)) {
     if (ramadanState(d.date, ctx).phase !== 'ramadan') continue;
-    const at = d.fajr - min * 60_000;
+    const at = suhoorAt(d.fajr, min);
     if (at <= now || at > now + 3 * 86_400_000) continue;
     await Notifications.scheduleNotificationAsync({
       identifier: `${PREFIX}${d.date}`,

@@ -4,6 +4,7 @@ import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { isNow } from '@/features/habit/center';
 import { AppText } from '@/ui/components/AppText';
 import { Crown, RISE } from '@/ui/components/center/Crown';
 import { useCenterStore } from '@/ui/components/center/store';
@@ -23,6 +24,7 @@ export function GlassTabBar({ children, style, ...props }: ComponentProps<typeof
   const inColumn = side && onToday ? { paddingStart: width - column - edge, paddingEnd: edge, paddingBottom: 8 + insets.bottom } : null;
   // While Today holds the drawer «ما ينتظرك», the bar grows its arch: one outline, drawn behind the tabs.
   const crowned = useCenterStore((s) => !!s.content);
+  const hot = useCenterStore((s) => !!s.content?.cards.some((c) => isNow(c.kind)));
   const [size, setSize] = useState({ width: 0, height: 0 });
   // expo-router's TabList merges its own row/space-between style; ours must come last.
   return (
@@ -30,7 +32,7 @@ export function GlassTabBar({ children, style, ...props }: ComponentProps<typeof
       <View style={[styles.capsule, crowned && size.width > 0 && styles.crowned]} onLayout={(e) => setSize(e.nativeEvent.layout)}>
         {crowned && size.width > 0 ? (
           <View style={styles.crown} pointerEvents="none">
-            <Crown width={size.width} height={size.height} />
+            <Crown width={size.width} height={size.height} hot={hot} />
           </View>
         ) : null}
         {children}

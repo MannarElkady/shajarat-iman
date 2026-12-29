@@ -87,6 +87,8 @@ type Props = {
   qadaLabel: string;
   /** Tap on a pill: the make-up sheet for a wilting one, the info sheet otherwise (D-Qada, D-PillInfo). */
   onPillPress?: (p: Prayer) => void;
+  /** The names, the countdown and the tag are drawn this much larger: they keep their size while Today shrinks the ring. */
+  nameScale?: number;
 };
 
 export function PrayerRing({
@@ -106,7 +108,9 @@ export function PrayerRing({
   onPillPress,
   nafl = null,
   onNaflPress,
+  nameScale = 1,
 }: Props) {
+  const keep = nameScale === 1 ? null : { transform: [{ scale: nameScale }] };
   const k = state.prev ? PRAYERS.indexOf(state.prev.prayer) : -1;
   const a0 = k >= 0 ? ANGLES[k] : null;
   const a1 = k >= 0 ? ANGLES[k + 1] : null;
@@ -179,7 +183,7 @@ export function PrayerRing({
         const w = wide ? 100 : 96;
         const green = s === 'prayed' || s === 'revived';
         return (
-          <View key={p} style={[styles.pillSlot, { width: w, left: mx(cx) - w / 2, top: cy - 23 }, s === 'prayedSleeping' && styles.sleeping]}>
+          <View key={p} style={[styles.pillSlot, { width: w, left: mx(cx) - w / 2, top: cy - 23 }, s === 'prayedSleeping' && styles.sleeping, keep]}>
             {s === 'now' || s === 'next' ? (
               <>
                 {/* Soft glow and the 5px gold ring of the mockup (views: Android box-shadow ignores the radius). */}
@@ -220,7 +224,7 @@ export function PrayerRing({
       })}
 
       {chip ? (
-        <View accessible accessibilityRole="timer" accessibilityLabel={countdownA11y ?? undefined} style={[styles.chip, chip]}>
+        <View accessible accessibilityRole="timer" accessibilityLabel={countdownA11y ?? undefined} style={[styles.chip, chip, keep]}>
           <AppText style={styles.countdown}>{countdown}</AppText>
           <AppText style={styles.until} numberOfLines={1}>
             {untilLabel}
@@ -234,7 +238,7 @@ export function PrayerRing({
           accessibilityLabel={nafl.label}
           hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
           onPress={() => onNaflPress?.(nafl.key)}
-          style={[styles.naflTag, tagStyle, nafl.done && styles.naflTagDone]}
+          style={[styles.naflTag, tagStyle, nafl.done && styles.naflTagDone, keep]}
         >
           <View style={styles.nameRow}>
             {nafl.done ? <CheckIcon size={11} color={lc('#BFF0D3')} strokeWidth={2.6} /> : null}

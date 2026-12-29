@@ -83,3 +83,6 @@ export function missedFastDays(days: string[], pauses: { startDate: string; endD
   const paused = (d: string) => pauses.some((p) => d >= p.startDate && (p.endDate === null || d <= p.endDate));
   return days.filter((d) => paused(d) && !fasts.includes(d));
 }
+
+/** When the suhoor reminder is due: `min` minutes before Fajr. */
+export const suhoorAt = (fajr: number, min: number) => fajr - min * 60_000;

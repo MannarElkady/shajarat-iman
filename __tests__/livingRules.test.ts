@@ -59,6 +59,15 @@ describe('the living tree (F05)', () => {
     }
   });
 
+  it('grows by prayers, not by days: time passing and missed prayers add nothing', () => {
+    const records = prayed(20);
+    const size = (r: DayRecord[], dayKey: string) => tree(r, { dayKey }).model.scale;
+    expect(size(records, '2030-01-01')).toBe(size(records, '2027-06-01'));
+    const missed: DayRecord[] = Array.from({ length: 40 }, (_, i) => ({ date: date(i), prayer: 'fajr', status: 'qada_pending' }));
+    expect(size([...records, ...missed], '2027-06-01')).toBe(size(records, '2027-06-01'));
+    expect(size(prayed(200), '2027-06-01')).toBeGreaterThan(size(records, '2027-06-01'));
+  });
+
   it('merges old leaves so a long history stays light', () => {
     const { model } = tree(prayed(1000));
     // Older leaves are drawn as dense clusters, and only so many flutter on their own.

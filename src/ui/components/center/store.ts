@@ -5,26 +5,28 @@
 import { makeMutable } from 'react-native-reanimated';
 import { create } from 'zustand';
 
-import type { TodayCardProps } from '@/ui/components/TodayCard';
+import type { SceneKind } from '@/features/rewards/living/scenes';
+import type { TodayAction } from '@/ui/components/TodayCard';
 
-export type CenterCard = TodayCardProps & {
-  key: string;
-  /** Tapping its row opens this; without it the row becomes the large card, with its answers. */
-  open?: () => void;
-  rose?: boolean;
-};
-
-export type CenterTile = {
-  key: string;
+export type CenterCard = {
+  /** Which card: its drawing, its sky and its place in the drawer. */
+  kind: SceneKind;
   title: string;
-  sub?: string;
-  /** The hadith's words: a text tile instead of a sun. */
+  /** Words quoted at length (the day's hadith), cut after a few lines. */
   text?: string;
-  onOpen: () => void;
-  onRemove: () => void;
+  sub?: string;
+  /** Tapping the card opens this. */
+  onPress?: () => void;
+  /** ✕ puts the card away. */
+  onClose?: () => void;
+  closeLabel?: string;
+  /** Its answers, the gold one first. */
+  acts?: TodayAction[];
+  /** A small line under the answers. */
+  foot?: string;
 };
 
-export type CenterContent = { cards: CenterCard[]; tiles: CenterTile[] };
+export type CenterContent = { cards: CenterCard[] };
 
 export const centerProgress = makeMutable(0);
 

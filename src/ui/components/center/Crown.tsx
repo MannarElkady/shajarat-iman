@@ -23,7 +23,8 @@ export function crownPath(w: number, h: number): string {
   );
 }
 
-export function Crown({ width, height }: { width: number; height: number }) {
+/** `hot`: something inside is for right now, and the arch glows gold. */
+export function Crown({ width, height, hot = false }: { width: number; height: number; hot?: boolean }) {
   // The line runs on the middle of the capsule's own border.
   const d = crownPath(width - 1, height - 1);
   const gold = lc('#F0CF85');
@@ -40,7 +41,9 @@ export function Crown({ width, height }: { width: number; height: number }) {
           <Stop offset="1" stopColor={gold} stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      <Path d={d} fill={lc('#12221C')} stroke="url(#edge)" strokeWidth={1.3} />
+      {hot ? <Path d={d} fill="none" stroke={gold} strokeOpacity={0.22} strokeWidth={9} /> : null}
+      {hot ? <Path d={d} fill="none" stroke={gold} strokeOpacity={0.35} strokeWidth={5} /> : null}
+      <Path d={d} fill={lc('#12221C')} stroke={hot ? gold : 'url(#edge)'} strokeWidth={hot ? 1.8 : 1.3} />
       <Path d={d} fill="url(#glow)" />
     </Svg>
   );

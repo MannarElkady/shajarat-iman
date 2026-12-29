@@ -26,12 +26,16 @@ type Props = {
   alignX?: number;
   mirror?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** The drawing has its own day colours: the dawn rule is not applied to it. */
+  raw?: boolean;
+  /** Room kept before the drawing inside its box, so its light is not cut. */
+  origin?: [number, number];
 };
 
-export function ShapeArt({ shapes, box, width, height, fit = 'meet', alignX = 0.5, mirror = false, style }: Props) {
+export function ShapeArt({ shapes, box, width, height, fit = 'meet', alignX = 0.5, mirror = false, style, raw = false, origin }: Props) {
   const [measured, setMeasured] = useState(0);
   const w = width ?? measured;
-  const light = getScheme() === 'light';
+  const light = !raw && getScheme() === 'light';
   const picture = useMemo<SkPicture>(() => {
     const recorder = Skia.PictureRecorder();
     const canvas = recorder.beginRecording(Skia.XYWHRect(-box[0], -box[1], box[0] * 3, box[1] * 3));
@@ -54,7 +58,7 @@ export function ShapeArt({ shapes, box, width, height, fit = 'meet', alignX = 0.
       {w > 0
         ? Array.from({ length: pieces }, (_, i) => (
             <Canvas key={i} style={{ position: 'absolute', left: 0, top: i * PIECE, width: w, height: Math.min(PIECE, height - i * PIECE) }}>
-              <Group transform={[{ translateY: y - i * PIECE }, { translateX: x }, { scale: k }]}>
+              <Group transform={[{ translateY: y - i * PIECE }, { translateX: x }, { scale: k }, { translateX: origin?.[0] ?? 0 }, { translateY: origin?.[1] ?? 0 }]}>
                 <Picture picture={picture} />
               </Group>
             </Canvas>

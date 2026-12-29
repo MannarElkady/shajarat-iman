@@ -1,6 +1,6 @@
 import type { OverlayEntry } from '../../modules/prayer-overlay';
 
-import { isFriday } from '@/features/prayer/jumuah';
+import { fridayHour, isFriday } from '@/features/prayer/jumuah';
 import type { DayTimes } from '@/features/prayer/types';
 import { getItem } from '@/features/hadith/heenIndex';
 import i18n from '@/i18n';
@@ -11,8 +11,7 @@ import { formatClock } from '@/lib/format';
 export const FRIDAY_HADITH = '65753';
 const HOUR = 3_600_000;
 
-/** The last hour before Maghrib of a Friday. */
-export const fridayHour = (day: DayTimes) => ({ from: day.maghrib - HOUR, to: day.maghrib });
+export { fridayHour };
 
 /**
  * «ساعة الإجابة» (design §٤٥): one quiet notification an hour before Maghrib, for the Fridays in the next 8 days, shown by

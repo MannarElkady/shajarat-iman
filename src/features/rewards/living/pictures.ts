@@ -10,7 +10,7 @@ const GREENS = ['#2F7256', '#4A9673', '#6DBD92', '#8FD3AE', '#B9E8CB'];
 const f = (n: number) => n.toFixed(1);
 
 /** A smooth way through `points`, with its thickness; a twig is widest where it leaves its branch. */
-function wayOf(points: Pt[], w0: number, w1: number, twig = false, steps = 12): Spot[] {
+export function wayOf(points: Pt[], w0: number, w1: number, twig = false, steps = 12): Spot[] {
   const xy: Pt[] = [];
   for (let i = 0; i < points.length - 1; i++) {
     const [a, b, c, d] = [points[i - 1] ?? points[i], points[i], points[i + 1], points[i + 2] ?? points[i + 1]];
@@ -26,7 +26,7 @@ function wayOf(points: Pt[], w0: number, w1: number, twig = false, steps = 12): 
     return { x, y, ang: Math.atan2(n[1] - p[1], n[0] - p[0]), w: (w0 + (w1 - w0) * t) * (1 + 0.07 * Math.sin(i * 0.9)) * (twig ? 1 + 0.9 * Math.exp(-t * 9) : 1) };
   });
 }
-const spot = (way: Spot[], t: number) => way[Math.round(Math.max(0, Math.min(1, t)) * (way.length - 1))];
+export const spot = (way: Spot[], t: number) => way[Math.round(Math.max(0, Math.min(1, t)) * (way.length - 1))];
 /** The way moved to its one side (−1) or the other (1). */
 const side = (way: Spot[], k: (p: Spot) => number) => way.map((p) => ({ x: p.x - (Math.sin(p.ang) * p.w * k(p)) / 2, y: p.y + (Math.cos(p.ang) * p.w * k(p)) / 2 }));
 /** −1 the lit upper edge … 1 the shaded lower edge, whichever way the wood runs; upright wood is lit from the left. */
@@ -34,7 +34,7 @@ const edge = (way: Spot[], k: number) => side(way, (p) => k * Math.max(-1, Math.
 const between = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => `${line(a)} ${line([...b].reverse()).replace('M', 'L')} Z`;
 
 /** Bark as on the tree: shaded below, lit above, with its grain. */
-function wood(way: Spot[], colors = ['#6E5638', '#8A7048', '#B0915F']): Shape[] {
+export function wood(way: Spot[], colors = ['#6E5638', '#8A7048', '#B0915F']): Shape[] {
   const [a, z] = [way[0], way[way.length - 1]];
   const grain = (k: number, from: number, to: number, wide: number) => {
     const part = edge(way, k).slice(Math.floor(way.length * from), Math.ceil(way.length * to));
@@ -54,7 +54,7 @@ function wood(way: Spot[], colors = ['#6E5638', '#8A7048', '#B0915F']): Shape[] 
   return out;
 }
 /** A leaf on its short stalk. `side` −1 above the wood, 1 below; `lean` how far it turns from it. */
-function leafOn(way: Spot[], t: number, side: number, size: number, tone: number, lean = 0.8, o: Parameters<typeof leafArt>[4] = {}): Shape[] {
+export function leafOn(way: Spot[], t: number, side: number, size: number, tone: number, lean = 0.8, o: Parameters<typeof leafArt>[4] = {}): Shape[] {
   const p = spot(way, t);
   const back = Math.cos(p.ang) >= 0 ? 1 : -1;
   const ang = p.ang + side * back * lean;
@@ -62,8 +62,8 @@ function leafOn(way: Spot[], t: number, side: number, size: number, tone: number
   const [x1, y1] = [p.x + Math.cos(ang) * size * 0.22, y + Math.sin(ang) * size * 0.22];
   return [{ d: `M${f(p.x)} ${f(y)} L${f(x1)} ${f(y1)}`, stroke: '#7F9A5E', width: Math.max(0.7, size * 0.06) }, ...leafArt(x1, y1, size, ang, { color: GREENS[tone], form: Math.round(t * 97) % 3, line: { color: 'rgba(222,246,230,0.36)', width: Math.max(0.4, size * 0.03) }, ...o })];
 }
-const light = (x: number, y: number, r: number, rgb = '255,226,150', a = 0.6): Shape => ({ d: circlePath(x, y, r), fill: { center: [x, y], radius: r, colors: [`rgba(${rgb},${a})`, `rgba(${rgb},${a * 0.25})`, `rgba(${rgb},0)`] } });
-const spark = (x: number, y: number, r = 1.3): Shape[] => [light(x, y, r * 5, '255,226,150', 0.55), { d: circlePath(x, y, r), fill: '#FFF3C4' }];
+export const light = (x: number, y: number, r: number, rgb = '255,226,150', a = 0.6): Shape => ({ d: circlePath(x, y, r), fill: { center: [x, y], radius: r, colors: [`rgba(${rgb},${a})`, `rgba(${rgb},${a * 0.25})`, `rgba(${rgb},0)`] } });
+export const spark = (x: number, y: number, r = 1.3): Shape[] => [light(x, y, r * 5, '255,226,150', 0.55), { d: circlePath(x, y, r), fill: '#FFF3C4' }];
 /** The gold bud: a prayer whose time is now, as on the tree. */
 function budArt(x: number, y: number, len: number, ang: number, lit = 1): Shape[] {
   const [c, s] = [Math.cos(ang), Math.sin(ang)];

@@ -1,4 +1,4 @@
-import { pickContextCard } from '@/features/habit/contextCard';
+import { centerOrder } from '@/features/habit/center';
 import { toRecords, type DayRecord } from '@/features/habit/ladder';
 import { isLighterWeek, isWeeklyDue, lastSevenDays, suggestSteps, weekKey, weekNumbers } from '@/features/habit/weekly';
 import ar from '@/i18n/ar.json';
@@ -83,11 +83,9 @@ describe('suggestSteps', () => {
   });
 });
 
-describe('context card priority (D90)', () => {
+describe('the order in «ما ينتظرك» (D90)', () => {
   it('qada > weekly > invite > season', () => {
-    expect(pickContextCard({ qada: true, weekly: true, invite: true, season: true })).toBe('qada');
-    expect(pickContextCard({ weekly: true, invite: true, season: true })).toBe('weekly');
-    expect(pickContextCard({ invite: true, season: true })).toBe('invite');
+    expect(centerOrder({ season: true, invite: true, weekly: true, qada: true })).toEqual(['qada', 'weekly', 'invite', 'season']);
   });
 });
 

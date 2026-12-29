@@ -395,6 +395,7 @@ function paint() {
     const w = +c.dataset.w, h = +c.dataset.h, [name, ...args] = JSON.parse(c.dataset.call), k = 3;
     c.width = w * k; c.height = h * k;
     const x = c.getContext('2d'); x.scale(k, k);
+    if (name[0] === '@') { if (name === '@motif') x.translate(30, 25); drawShapes(x, Tree.Scenes[name.slice(1)](...args, !!S.light), k); continue; }
     const list = Tree.Pictures[name](...args);
     drawShapes(x, S.light ? Tree.forDawn(list) : list, k);
   }
@@ -492,6 +493,72 @@ function cal() {
     fig('ب · بعد الضغط على يوم', 'يتبدل ما تحت الشهر وحده، ومعه التذكير.', calB(26)) +
     fig('ج · تبويب القضاء', 'العدد، وزرّ «قضيت يومًا»، وأقرب الأيام المناسبة.', calC('qada'));
 }
+// ------------------------------------------------------------------ a card of its own for everything
+const N1 = (n) => num(n);
+/** t title, s line, a answers, x can be put away, now: it passes soon. */
+const U = {
+  iftar: { now: 1, t: () => tx('ramadan.iftarTitle'), s: () => tx('ramadan.iftarDua').split(' · ')[0], x: 1 },
+  eid: { now: 1, t: () => tx('ramadan.eidTitle'), s: () => tx('ramadan.eidSub', { n: N1(28) }), x: 1 },
+  suhoor: { now: 1, t: () => tx('ramadan.suhoorTitle'), s: () => tx('ramadan.suhoorBody', { min: N1(40) }), x: 1 },
+  fridayHour: { now: 1, t: () => nw('ساعة الإجابة', 'The hour of acceptance'), s: () => nw('حتى المغرب ٥:٠٢', 'Until Maghrib 5:02'), a: () => [nw('اقرأ الحديث', 'Read the hadith')], x: 1 },
+  duha: { now: 1, t: () => nw('وقت الضحى', 'Duha time'), s: () => nw('ركعتان أو أكثر بعد ارتفاع الشمس', 'Two rakaat or more once the sun has risen'), a: () => [nw('صليت', 'I prayed')], x: 1 },
+  qiyam: { now: 1, t: () => nw('قيام الليل', 'Night prayer'), s: () => nw('ثلث الليل الأخير وقت الاستجابة', 'The last third of the night is a time of answered prayers'), a: () => [nw('صليت', 'I prayed')], x: 1 },
+  travel: { t: () => tx('travel.ask', { city: nw('الإسكندرية', 'Alexandria') }), s: () => tx('travel.askSub', { km: N1(180), from: nw('القاهرة', 'Cairo') }), a: () => [tx('travel.update'), tx('travel.stay', { city: nw('القاهرة', 'Cairo') })] },
+  excused: { t: () => tx('excusedCard.title'), s: () => tx('excusedCard.note'), a: () => [tx('excusedCard.yes'), tx('excusedCard.no')] },
+  spell: { t: () => nw('أيام الفطر · اليوم ٣', 'Days not fasting · day 3'), s: () => nw('أيام حتى الآن: ٣', 'Days so far: 3'), a: () => [nw('عدت للصيام', 'Fasting again')] },
+  fast: { t: () => tx('ramadan.fastTitle'), s: () => tx('ramadan.fastSub'), a: () => [tx('ramadan.fasted'), nw('أفطرت', 'I did not fast')] },
+  fastYesterday: { t: () => nw('هل صمت أمس؟', 'Did you fast yesterday?'), s: () => nw('١٤ رمضان', '14 Ramadan'), a: () => [tx('ramadan.fasted'), nw('أفطرت', 'I did not fast')], x: 1 },
+  ramadanAsk: { t: () => tx('ramadan.askStart'), a: () => [tx('ramadan.seen'), tx('ramadan.notSeen')] },
+  qada: { t: () => tx('today.qadaRecord'), s: () => nw('صلاتان لم تُسجَّلا · المغرب، العشاء', '2 prayers not logged · Maghrib, Isha'), a: () => [tx('today.qadaRecordBtn')] },
+  azkarMorning: { t: () => tx('azkar.morning'), s: () => tx('azkar.morningTitle'), x: 1 },
+  azkarEvening: { t: () => tx('azkar.evening'), s: () => tx('azkar.eveningTitle'), x: 1 },
+  hadith: { t: () => tx('dailyHadith.title'), s: () => nw('«الكلمة الطيبة صدقة» · متفق عليه', '“A good word is charity” · Agreed upon'), x: 1 },
+  jumuah: { t: () => nw('الجمعة اليوم', 'It’s Friday'), s: () => nw('اغتسل وبكّر واقرأ سورة الكهف', 'Take a bath, go early and read Surat al-Kahf'), x: 1 },
+  tomorrowFast: { t: () => nw('غدًا: الاثنين', 'Tomorrow: Monday'), s: () => tx('calendar.remindBody'), x: 1 },
+  occasion: { t: () => tx('calendar.occT_witr'), s: () => tx('calendar.occB_witr'), x: 1 },
+  fastQada: { t: () => nw('بقي عليك قضاء ٣ أيام', '3 days left to make up'), s: () => tx('fasting.leftSub') },
+  fastReview: { t: () => tx('fasting.reviewCard'), s: () => nw('أيام لم تُجب عنها: ٤', 'Days without an answer: 4') },
+  weekly: { t: () => nw('هذا الأسبوع نبتت ٢٤ ورقة وتفتحت زهرتان', 'This week 24 leaves grew and 2 blossoms opened'), a: () => [tx('weekly.button')], x: 1 },
+  invite: { t: () => nw('هل توقظ غصن الظهر؟', 'Shall we wake the Dhuhr branch?'), s: () => nw('ما شاء الله، أغصانك ثابتة', 'Masha’Allah, your limbs are steady') },
+  season: { t: () => nw('موسم جديد', 'A new season'), s: () => nw('ابدأ من حيث أنت', 'Start from where you are') },
+  backup: { t: () => tx('backup.remindTitle'), s: () => tx('backup.remindSub'), a: () => [tx('backup.save')], x: 1 },
+};
+const GROUPS = () => [[nw('الآن', 'Now'), ['iftar', 'eid', 'suhoor', 'fridayHour', 'duha', 'qiyam']], [nw('ينتظر جوابك', 'Needs your answer'), ['travel', 'excused', 'spell', 'fast', 'fastYesterday', 'ramadanAsk', 'qada']], [nw('من اليوم', 'From today'), ['azkarMorning', 'azkarEvening', 'hadith', 'jumuah', 'tomorrowFast', 'occasion']], [nw('على مهلك', 'When you can'), ['fastQada', 'fastReview', 'weekly', 'invite', 'season', 'backup']]];
+const DAYS = { plain: ['duha', 'qada', 'travel', 'azkarMorning', 'hadith', 'fastQada', 'invite', 'backup'], ramadan: ['iftar', 'fastYesterday', 'azkarEvening', 'occasion', 'hadith'], excused: ['excused', 'fastQada', 'season'] };
+const skyOf = (k) => { const s = Tree.Scenes.SCENES[k], [a, b] = S.light ? s.day : s.night; return `--a:${a};--b:${b};--t:${S.light ? dawn(s.tint) : s.tint}`; };
+/** The object with room around it, so its light is never cut. */
+const obj = (k, w) => `<div class="obj" style="width:${w}px;height:${w / 1.2}px">${pic(180, 150, ['@motif', k], `width:${w * 1.5}px;height:${w * 1.25}px;margin:${-w * 0.2083}px ${-w * 0.25}px`)}</div>`;
+const land0 = (k, w, h) => pic(w, h, ['@backdrop', Tree.Scenes.SCENES[k].ground, w, h], 'width:100%;height:100%');
+const uacts = (c) => { const a = c.a?.(); return a ? `<div class="uac">${gold(a[0])}${a[1] ? glass(a[1]) : ''}</div>` : ''; };
+const uend = (c) => (c.x ? shutX : c.a ? '' : `<span class="ugo">${ico('go', 18, 'flip')}</span>`);
+/** The first of the list is the large one. */
+const UCARD = {
+  a: (k) => { const c = U[k]; return `<div class="ua ${c.now ? 'now' : ''}" style="${skyOf(k)}"><div class="ubg">${land0(k, 354, 124)}</div><div class="uob">${obj(k, c.x ? 108 : 122)}</div><div class="utx"><b>${esc(c.t())}</b>${c.s ? `<small>${esc(c.s())}</small>` : ''}${uacts(c)}</div>${uend(c)}</div>`; },
+  b: (k, i) => { const c = U[k], w = !i; return `<div class="ub ${w ? 'wide' : ''} ${c.now ? 'now' : ''}" style="${skyOf(k)}"><div class="uwin"><div class="ubg">${land0(k, w ? 354 : 170, w ? 168 : 132)}</div>${obj(k, w ? 168 : 126)}</div><b>${esc(c.t())}</b>${c.s ? `<small>${esc(c.s())}</small>` : ''}${uacts(c)}${c.x ? shutX : ''}</div>`; },
+  c: (k, i) => { const c = U[k]; return `<div class="uc f${Object.keys(U).indexOf(k) % 6} ${i % 2 ? 'odd' : ''} ${c.now ? 'now' : ''}" style="${skyOf(k)}"><div class="umd"><div>${obj(k, 78)}</div></div><div class="utx"><b>${esc(c.t())}</b>${c.s ? `<small>${esc(c.s())}</small>` : ''}${uacts(c)}</div>${uend(c)}</div>`; },
+};
+const ulist = (d, ks) => `<div class="ul u${d}l">${ks.map((k, i) => UCARD[d](k, i)).join('')}</div>`;
+const udrawer = (d, ks) => `<div class="scrim dim"></div><div class="drawer"><svg class="crest" viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true"><path d="${CREST}"/></svg><div class="dbody"><div class="dart">${pic(366, 118, ['cardBranch', 0], 'width:100%')}</div><h3>${nw('ما ينتظرك', 'Waiting for you')}</h3><div class="din">${ulist(d, ks)}</div></div></div>`;
+/** Today at the size of a phone: the ring and the tree take what the words leave; the names keep their size. */
+function today1(w, h, o = {}) {
+  const topIn = h > 700 ? 36 : 24, bot = h > 700 ? 24 : 12, low = S.big ? 128 : 104, room = h - topIn - bot - low - 108;
+  const s = Math.max(0.72, Math.min(room / 528, w / 375)), spare = Math.max(0, room - 528 * s), y0 = topIn + spare * 0.45, at = y0 + 528 * s + spare * 0.3;
+  return `<div class="fit" data-w="${o.w || w}"><div class="dev uqd" dir="${dir()}" style="width:${w}px;height:${h}px;--p:${o.p || 0};--k:${1 / s}">${bars}<div class="cam"></div><div class="home"></div>${scene(`left:${(w - 390 * s) / 2}px;top:${y0}px;transform:scale(${s})`)}${headRow(o.x)}<div class="low" style="top:${at}px"><div class="goal">${esc(leftLine())}</div>${LIST.story[1]()}</div>${o.glow ? peek(o.n).replace('class="peek', 'class="peek glow') : peek(o.n)}${tabs()}${o.d || ''}</div></div>`;
+}
+function unique() {
+  $('uqtoday').innerHTML =
+    fig('هاتف صغير، ٣٦٠ × ٦٤٠', 'الحلقة والشجرة تصغران معًا، وأسماء الصلوات والكلام بحجمها. لا تمرير.', today1(360, 640, { n: 8, w: 412 })) +
+    fig('هاتفك S26، ٣٦٠ × ٧٨٠', 'بطاقة القصة وحدها تحت الشجرة. القوس يحمل العدد، ويضيء حين يكون في الداخل شيء وقته الآن.', today1(360, 780, { n: 8, glow: 1, w: 412 })) +
+    fig('هاتف طويل، ٤١٢ × ٩١٥', 'الشجرة تكبر قليلًا بدل أن يبقى فراغ.', today1(412, 915, { n: 8 }));
+  const T = { a: ['أ · مشاهد', 'كل بطاقة لوحة لها سماؤها وشيؤها. الأغنى بالألوان.'], b: ['ب · نوافذ', 'نوافذ مقوسة، اثنتان في الصف، والأعجل نافذة عريضة. الأجمل، والأطول في التمرير.'], c: ['ج · ثمار الغصن', 'غصن ينزل، وعليه كل بطاقة بشكلها ولونها. الأهدأ، وتظهر فيه أكثر البطاقات معًا.'] };
+  $('uqopen').innerHTML = Object.keys(T).map((d) => fig(T[d][0], T[d][1], today1(390, 844, { n: 8, p: 1, d: udrawer(d, DAYS.plain) }))).join('');
+  $('uqall').innerHTML = Object.keys(T).map((d) => fig(T[d][0], '', `<div class="fit" data-w="390"><div class="dev part uboard" dir="${dir()}">${GROUPS().map(([n, ks]) => lab(n) + ulist(d, ks)).join('')}</div></div>`)).join('');
+  $('uqram').innerHTML = Object.keys(T).map((d) => fig(`${T[d][0]} · مساء رمضان`, '', today1(390, 844, { n: 5, p: 1, d: udrawer(d, DAYS.ramadan) }))).join('');
+  $('uqexc').innerHTML = Object.keys(T).map((d) => fig(`${T[d][0]} · أيام العذر`, '', today1(390, 844, { n: 3, p: 1, x: 1, d: udrawer(d, DAYS.excused) }))).join('');
+  $('uqwide').innerHTML = Object.keys(T).map((d) => fig(`${T[d][0]} · بالعرض`, '', dev(`${scene('left:56px;top:-84px;transform:scale(.86);' + (S.en ? '' : 'left:auto;right:56px;transform-origin:100% 0'))}<div class="side"></div><div class="col">${udrawer(d, DAYS.plain)}</div>`, { land: 1, nobar: 1, cls: 'wd2' }).replace('class="dev', 'style="--p:1" class="dev'))).join('') + fig('لا شيء ينتظر', 'القوس خط ذهبي بلا عدد.', dev(day(1, {}, { n: 0 }).match(/<div class="drawer">[\s\S]*/)[0].replace(/<\/div><\/div>$/, ''), { part: 1, cls: 'part uempty' }));
+}
+/** The stem of ج: the tree's own wood, as long as its list. */
+function stems() { document.querySelectorAll('.ucl').forEach((l) => { const h = Math.round(l.scrollHeight / 10) * 10; l.insertAdjacentHTML('afterbegin', `<div class="ustem">${pic(60, h, ['@stem', h])}</div>`); }); }
 function graphics() {
   const phone = (inner) => dev(`${scene('left:0;top:46px')}<div class="scrim"></div>${inner}`);
   $('gqada').innerHTML = fig(nw('قبل', 'Before'), 'ورقة بنية بلا ملامح وسهم، ونقطة في كل صف.', phone(qadaSheet(0, 1))) + fig(nw('بعد', 'After'), 'لكل صلاة فائتة ورقة ذابلة على الغصن، كما هي على شجرتك.', phone(qadaSheet(0))) + fig('بعد قضاء اثنتين', 'كل «قضيت» تُحيي ورقة: تخضرّ وترتفع ويظهر عرقها الذهبي.', phone(qadaSheet(2)));
@@ -511,6 +578,7 @@ function next() {
   cal();
   graphics();
   center();
+  unique();
   $('fastcards').innerHTML =
     fig('كل يوم في رمضان بعد العصر', 'السؤال نفسه، ومعه زرّ «أفطرت». يظهر حتى لو كانت هناك صلاة تنتظر القضاء.', LIST.fast[1]()) +
     fig('في اليوم التالي', 'إن لم تُجب أمس، يمكنك أن تجيب اليوم.', tc('lantern', nw('هل صمت أمس؟', 'Did you fast yesterday?'), nw('١٤ رمضان', '14 Ramadan'), { x: 1, acts: [tx('ramadan.fasted'), nw('أفطرت', 'I did not fast')] })) +
@@ -590,7 +658,7 @@ function draw() {
 
   extras();
   next();
-  fit(); trees();
+  stems(); fit(); trees();
 }
 let drawn = '';
 
