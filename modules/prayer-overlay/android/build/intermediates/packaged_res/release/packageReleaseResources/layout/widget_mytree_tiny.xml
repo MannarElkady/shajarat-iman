@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- «شجرتي» (1×1): the emblem alone. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_night">
-
-<FrameLayout android:id="@+id/w_body" android:layout_width="match_parent" android:layout_height="match_parent">
-  <ImageView android:id="@+id/w_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerInside" android:importantForAccessibility="no" android:padding="5dp"/>
-</FrameLayout>
-<TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:visibility="gone" android:textColor="@color/wt_soft" android:textSize="13sp" android:fontFamily="@font/plex_regular" android:text="@string/widget_loading" />
-</FrameLayout>
